@@ -52,40 +52,17 @@ export interface BatchResult {
 }
 
 /**
- * Parameters that should be converted to strings
+ * Accept numbers and numeric strings for both: schemas expect `count` as a string and
+ * `limit` as a number. Renames belong in the per-action `paramMap`: a global alias also
+ * hits methods that need the original name.
  */
-const STRING_PARAMS = ['count', 'limit', 'position', 'volume'];
-
-/**
- * Parameter aliases (user-friendly → actual API parameter)
- */
-const PARAM_ALIASES: Record<string, string> = {
-  'limit': 'count',
-  'content': 'message',
-  'text': 'message',
-};
-
-/**
- * Normalize parameters to match API expectations
- * - Converts numbers to strings where required
- * - Maps aliases to actual parameter names
- */
-function normalizeParams(params: Record<string, unknown>): Record<string, unknown> {
-  const normalized: Record<string, unknown> = {};
-
-  for (const [key, value] of Object.entries(params)) {
-    // Apply alias mapping
-    const actualKey = PARAM_ALIASES[key] || key;
-
-    // Convert to string if needed
-    if (STRING_PARAMS.includes(actualKey) && typeof value === 'number') {
-      normalized[actualKey] = String(value);
-    } else {
-      normalized[actualKey] = value;
-    }
-  }
-
-  return normalized;
+function coerceCounts(params: Record<string, unknown>): Record<string, unknown> {
+  const { count, limit } = params;
+  return {
+    ...params,
+    ...(typeof count === 'number' && { count: String(count) }),
+    ...(typeof limit === 'string' && /^\d+$/.test(limit) && { limit: Number(limit) })
+  };
 }
 
 /**
@@ -121,11 +98,8 @@ export class UnifiedExecutor {
       };
     }
 
-    // Normalize parameters (convert numbers to strings, apply aliases)
-    const normalizedParams = normalizeParams(actionParams || {});
-
     // Resolve action to method
-    const resolved = resolveAction(operation, action, normalizedParams);
+    const resolved = resolveAction(operation, action, actionParams || {});
     if (!resolved) {
       return {
         success: false,
@@ -138,7 +112,7 @@ export class UnifiedExecutor {
       let methodName = resolved.method;
 
       // Call the method on AutomationManager
-      const result = await this.callMethod(methodName, resolved.params);
+      const result = await this.callMethod(methodName, coerceCounts(resolved.params));
 
       return {
         success: true,
@@ -172,11 +146,8 @@ export class UnifiedExecutor {
       queryFilters.limit = limit;
     }
 
-    // Normalize parameters (convert numbers to strings, apply aliases)
-    const normalizedFilters = normalizeParams(queryFilters);
-
     // Resolve query to method
-    const resolved = resolveQuery(resource, normalizedFilters);
+    const resolved = resolveQuery(resource, queryFilters);
     if (!resolved) {
       return {
         success: false,
@@ -185,7 +156,7 @@ export class UnifiedExecutor {
     }
 
     try {
-      const result = await this.callMethod(resolved.method, resolved.params);
+      const result = await this.callMethod(resolved.method, coerceCounts(resolved.params));
 
       return {
         success: true,

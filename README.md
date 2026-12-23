@@ -165,10 +165,9 @@ Grant only what you use:
 ## Known issues
 
 - `moderation` (`ban`, `unban`, `kick`, `timeout`, `remove_timeout`), every `thread` action, and the `bans` / `audit_logs` / `active_threads` queries can pass arguments in the wrong order. Use Code Mode for these actions.
-- `limit` and `content` are renamed internally to `count` and `message`, so actions that expect `limit` or `content` (e.g. `analytics.export_chat`, `interactive.send_button`) can silently ignore them.
 - `discord_batch` runs sequentially and is not transactional: completed steps are not rolled back.
 - `analytics.export_chat` fetches at most 100 messages and returns a 2,000-character preview instead of a file.
-- `interactive.send_modal` is not implemented; buttons and select menus are sent but clicks are not handled.
+- `interactive.send_modal` is not implemented; `interactive.send_select_menu` always fails. Buttons are sent but clicks are not handled.
 - With `ENABLE_LOGGING=true`, `INFO`/`DEBUG` logs go to stdout and break the stdio transport. Use `LOG_LEVEL=warn` or the SSE transport.
 
 These are addressed by Code Mode rather than patched one by one.
