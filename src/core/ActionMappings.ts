@@ -30,11 +30,11 @@ export const OPERATION_MAPPINGS: Record<string, OperationConfig> = {
     actions: {
       send: {
         method: 'sendMessage',
-        paramMap: { content: 'message' }
+        paramMap: { content: 'message', text: 'message' }
       },
       edit: {
         method: 'editMessage',
-        paramMap: { content: 'newMessage' }
+        paramMap: { content: 'newMessage', text: 'newMessage', message: 'newMessage' }
       },
       delete: {
         method: 'deleteMessage'
@@ -68,11 +68,11 @@ export const OPERATION_MAPPINGS: Record<string, OperationConfig> = {
     actions: {
       send: {
         method: 'sendPrivateMessage',
-        paramMap: { content: 'message' }
+        paramMap: { content: 'message', text: 'message' }
       },
       edit: {
         method: 'editPrivateMessage',
-        paramMap: { content: 'newMessage' }
+        paramMap: { content: 'newMessage', text: 'newMessage', message: 'newMessage' }
       },
       delete: {
         method: 'deletePrivateMessage'
@@ -330,7 +330,7 @@ export const OPERATION_MAPPINGS: Record<string, OperationConfig> = {
       },
       send: {
         method: 'sendWebhookMessage',
-        paramMap: { content: 'message' }
+        paramMap: { content: 'message', text: 'message' }
       }
     },
     queryResource: 'webhooks'
@@ -463,7 +463,8 @@ export const QUERY_MAPPINGS: Record<string, { method: string; paramMap?: Record<
     method: 'getPinnedMessages'
   },
   message_history: {
-    method: 'getMessageHistory'
+    method: 'getMessageHistory',
+    paramMap: { count: 'limit' }
   },
   attachments: {
     method: 'getMessageAttachments'

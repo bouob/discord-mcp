@@ -65,9 +65,8 @@ Create a channel under a category, then post in another channel — use a batch 
 Avoid these or warn the user (see README › Known issues):
 
 - `moderation` member actions (`ban`, `unban`, `kick`, `timeout`, `remove_timeout`), all `thread` actions, and the `bans` / `audit_logs` / `active_threads` queries may receive arguments in the wrong order.
-- `limit` / `content` are dropped by `analytics.get_history`, `analytics.export_chat`, `interactive.send_button`, `interactive.send_select_menu`, `file.upload`, and the `message_history` query.
 - `analytics.export_chat` returns a preview, not a full file.
-- `interactive.send_modal` always fails.
+- `interactive.send_modal` and `interactive.send_select_menu` always fail.
 - `voice` volume control is a no-op.
 
 ## Safety

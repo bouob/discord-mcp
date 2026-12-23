@@ -139,25 +139,23 @@ Maintained by hand from `src/core/ActionMappings.ts`. The action names here are 
 ### file
 | Action | Params | Description |
 |--------|--------|-------------|
-| upload | channelId, filePath, [fileName] | Upload a file: an http(s) URL, or a path inside `DISCORD_MCP_UPLOAD_DIR` (refused when that is unset) |
+| upload | channelId, filePath, [fileName, content] | Upload a file: an http(s) URL, or a path inside `DISCORD_MCP_UPLOAD_DIR` (refused when that is unset) |
 | get_attachments | channelId, messageId | List attachments of a message |
-| read_images | channelId, messageId, [includeMetadata, downloadImages] | Read image attachments |
+| read_images | channelId, [messageId, limit, includeMetadata, downloadImages] | Read image attachments; `limit` is 1-10 |
 
 ### interactive
 | Action | Params | Description |
 |--------|--------|-------------|
 | send_embed | channelId, [title, description, color, fields, footer, image, thumbnail] | Send an embed |
-| send_button | channelId, buttons | Send buttons (clicks are not handled) |
-| send_select_menu | channelId, customId, options, [placeholder, minValues, maxValues] | Send a select menu (selections are not handled) |
+| send_button | channelId, buttons, [content] | Send buttons (clicks are not handled) |
+| send_select_menu | channelId, customId, options, [placeholder, minValues, maxValues] | Currently always fails; use Code Mode |
 | send_modal | — | Not implemented |
 
 ### analytics
 | Action | Params | Description |
 |--------|--------|-------------|
-| export_chat | channelId, [format, dateRange] | Up to 100 messages as a 2,000-character preview |
-| get_history | channelId, [before, after] | Message history |
-
-`limit` and `content` are renamed internally (see README known issues), so `file.upload` (`content`), `file.read_images` (`limit`), `interactive.send_button` / `send_select_menu` (`content`), `analytics.export_chat` / `get_history` (`limit`) ignore those parameters.
+| export_chat | channelId, format, [limit, dateRange] | 2,000-character preview; `format` is `JSON`, `CSV` or `TXT`, `limit` is 1-100 |
+| get_history | channelId, [limit, before, after] | Message history; `limit` is 1-100 |
 
 ---
 
@@ -167,7 +165,7 @@ Maintained by hand from `src/core/ActionMappings.ts`. The action names here are 
 |----------|---------|---------|
 | messages | channelId, limit, before, after | Message[] |
 | pinned_messages | channelId | Message[] |
-| message_history | channelId, limit?, before?, after? | Message[] |
+| message_history | channelId, limit? (1-100), before?, after? | Message[] |
 | attachments | channelId, messageId | Attachment[] |
 | dm_messages | userId, limit? | Message[] |
 | channels | type, categoryId | Channel[] |

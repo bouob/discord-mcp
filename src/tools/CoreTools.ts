@@ -312,14 +312,14 @@ export const OPERATION_HELP: Record<string, { description: string; actions: Reco
     actions: {
       send_embed: 'Send embed. Params: channelId, title, description?, color?, fields?, footer?, image?, thumbnail?',
       send_button: 'Send buttons. Params: channelId, content, buttons[]',
-      send_select_menu: 'Send select menu. Params: channelId, content, customId, placeholder?, options[]',
+      send_select_menu: 'Currently always fails; use Code Mode instead',
       send_modal: 'Send modal (requires interaction). Params: interactionId, title, customId, components[]'
     }
   },
   analytics: {
     description: 'Analytics and logging',
     actions: {
-      export_chat: 'Export chat log. Params: channelId, format?, limit?, dateRange?',
+      export_chat: 'Export chat log. Params: channelId, format (JSON/CSV/TXT), limit?, dateRange?',
       get_history: 'Get message history. Params: channelId, limit?, before?, after?'
     }
   }
