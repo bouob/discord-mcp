@@ -47,7 +47,8 @@ Read `status` on every response and the `requests` list in the tool result (`met
 - Discord errors (4xx/5xx) resolve as `{ status, data }` and do not throw. Policy denials throw `Denied: <reason> [<operationId>]`; the request cap throws `Request limit exceeded (50 per execute)`.
 - Paths are concrete: `/guilds/123/bans/456`, not `/guilds/{guild_id}/bans/{user_id}`. A path not in the spec throws `Denied: ... (use discord_search to find a valid path)`.
 - The server is read-only until the operator sets `CODEMODE_READ_ONLY=false`. Denials from `CODEMODE_DENY`, `CODEMODE_ALLOW`, `CODEMODE_SCOPE_GUILDS`, `CODEMODE_SCOPE_CATEGORIES` or the dangerous-permission guard are operator settings: report them, do not route around them.
-- `permissions.names`, `permissions.bits` and `permissions.effective` return Promises: `await` them. `effective` makes REST calls that count toward the 50-request cap.
+- `permissions.names`, `permissions.bits` and `permissions.effective` return Promises: `await` them. `effective` makes one REST call that counts toward the 50-request cap.
+- Attach files with `files` on `discord.request`, never by putting file content in `body`. Upload only files the user named. Array `query` values are sent as repeated parameters.
 - `files.export({ rows, format: 'csv' | 'json', name? })` saves rows to a local file and returns its `path`. It works in read-only mode and makes no Discord request.
 - The first `GET /guilds/{id}/messages/search` in a server can return `202` while Discord builds the index. Retry after `retry_after` seconds.
 - `defaultGuildId` is `null` when the server has no `DISCORD_GUILD_ID`. Ask the user for the server ID.
@@ -71,8 +72,6 @@ Read `status` on every response and the `requests` list in the tool result (`met
 | `discord_query` | Read data (messages, channels, members, roles) |
 | `discord_batch` | Execute multiple operations in order (not transactional) |
 | `discord_help` | Look up operations, actions and parameters |
-
-Known issues: in hybrid mode, `moderation` member actions (`ban`, `unban`, `kick`, `timeout`, `remove_timeout`), every `thread` action, and the `bans` / `audit_logs` / `active_threads` queries can pass arguments in the wrong order. If Code Mode is available, use the recipes in [workflows/codemode-recipes.md](workflows/codemode-recipes.md) for these; otherwise verify the result after each call.
 
 ## Operation Categories
 

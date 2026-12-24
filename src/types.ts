@@ -750,7 +750,7 @@ export const BanMemberSchema = z.object({
   guildId: z.string().optional().describe("Discord server ID"),
   userId: z.string().describe("Discord user ID"),
   reason: z.string().optional().describe("Reason for ban"),
-  deleteMessageDays: z.number().optional().describe("Days of messages to delete (0-7)")
+  deleteMessageSeconds: z.number().int().min(0).max(604800).optional().describe("Seconds of recent messages to delete (0-604800)")
 });
 
 export const UnbanMemberSchema = z.object({

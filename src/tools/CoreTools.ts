@@ -242,7 +242,7 @@ export const OPERATION_HELP: Record<string, { description: string; actions: Reco
       create_automod: 'Create automod rule. Params: name, triggerType, keywordFilter?, guildId?',
       edit_automod: 'Edit automod rule. Params: ruleId, enabled?, keywordFilter?, guildId?',
       delete_automod: 'Delete automod rule. Params: ruleId, guildId?',
-      ban: 'Ban member. Params: userId, reason?, guildId?',
+      ban: 'Ban member. Params: userId, reason?, deleteMessageSeconds? (0-604800), guildId?',
       unban: 'Unban member. Params: userId, reason?, guildId?',
       kick: 'Kick member. Params: userId, reason?, guildId?',
       timeout: 'Timeout member. Params: userId, minutes (duration in minutes), reason?, guildId?',
@@ -313,7 +313,7 @@ export const OPERATION_HELP: Record<string, { description: string; actions: Reco
     actions: {
       send_embed: 'Send embed. Params: channelId, title, description?, color?, fields?, footer?, image?, thumbnail?',
       send_button: 'Send buttons. Params: channelId, content, buttons[]',
-      send_select_menu: 'Currently always fails; use Code Mode instead',
+      send_select_menu: 'Send select menu (clicks are not handled). Params: channelId, customId, options[], content?, placeholder?, minValues?, maxValues?',
       send_modal: 'Send modal (requires interaction). Params: interactionId, title, customId, components[]'
     }
   },
