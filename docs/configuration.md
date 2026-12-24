@@ -8,25 +8,23 @@ All settings are environment variables. Put them in the MCP client's `env` block
 |----------|----------|---------|-------------|
 | `DISCORD_TOKEN` | Yes | — | Bot token from the Developer Portal |
 | `DISCORD_GUILD_ID` | No | — | Default server ID, used when an action omits `guildId`. Without it, every server-scoped action must pass `guildId`. |
-| `DISCORD_MCP_UPLOAD_DIR` | No | — | Directory that `file.upload` may read local files from. Unset: local uploads are refused (http(s) URLs still work). Relative `filePath` values resolve against it; paths that resolve outside it, including through symlinks, are refused. |
+| `DISCORD_MCP_UPLOAD_DIR` | No | — | Directory that `file.upload`, `emoji.create`, `sticker.create` and `voice.play` may read local files from. Unset: local files are refused (http(s) URLs to public addresses still work). Relative `filePath` values resolve against it; paths that resolve outside it, including through symlinks, are refused. |
+| `DISCORD_MCP_TTS_VOICE` | No | `Microsoft Yating` | Beta. Windows SAPI voice for `voice.speak` when the call names none. Must be installed; an unknown name fails with the installed list. OneCore voices such as Yating and Zhiwei need PowerShell 7 (`pwsh`); Windows PowerShell 5.1 only sees Desktop voices. |
 
-## Server mode and transport
+## Server mode
 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `DISCORD_MCP_MODE` | `hybrid` | `hybrid` (4 tools), `codemode` (2 tools: `discord_search`, `discord_execute`) or `legacy` (93 tools). Any other value exits with an error. |
 | `DISCORD_MCP_LEGACY` | `false` | `true` is the same as `DISCORD_MCP_MODE=legacy`; ignored when `DISCORD_MCP_MODE` is set |
-| `MCP_TRANSPORT` | `stdio` | `stdio` or `sse` (hybrid mode only; Code Mode is stdio only) |
-| `MCP_PORT` | `3000` | SSE port (hybrid mode) |
-| `MCP_HTTP_PORT` / `PORT` | — | HTTP port (legacy mode) |
 
-The SSE endpoint (`GET /sse`, then `POST /message?sessionId=…`) has **no authentication**. It listens on `127.0.0.1` only, sends no CORS headers, and rejects requests whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>`. One client at a time: a new `GET /sse` replaces the previous session.
+The server speaks stdio only, in every mode, to MCP clients on the 2026-07-28 protocol revision and on the 2025 revisions. HTTP and SSE were removed in 3.0: startup fails if `MCP_TRANSPORT` is set to anything but `stdio`, or if `MCP_HTTP_PORT` is set.
 
 ## Logging
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `ENABLE_LOGGING` | `false` | Enables the internal logger. **`INFO` and `DEBUG` go to stdout and corrupt the stdio transport** — enable only with `MCP_TRANSPORT=sse`, or set `LOG_LEVEL=warn` |
+| `ENABLE_LOGGING` | `false` | Enables the internal logger. **`INFO` and `DEBUG` go to stdout and corrupt the stdio transport** — set `LOG_LEVEL=warn` when you enable it |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 
 ## Read but not yet enforced
@@ -49,9 +47,9 @@ Set `DISCORD_MCP_MODE=codemode`. Code Mode needs `DISCORD_TOKEN` only for `disco
 | `CODEMODE_READ_ONLY` | `true` | Only `GET` requests are allowed. Set `false` to allow writes. |
 | `CODEMODE_ALLOW` | — | Allowlist of OpenAPI `operationId`s (e.g. `list_*,get_*,create_message`). When set, everything else is denied. |
 | `CODEMODE_DENY` | — | Denylist of `operationId`s (e.g. `ban_user_from_guild,delete_*`). Always wins over the allowlist. |
-| `CODEMODE_SCOPE_GUILDS` | — | Only these server IDs may be touched. Writes whose guild cannot be determined are denied. |
+| `CODEMODE_SCOPE_GUILDS` | — | Only these server IDs may be touched. Writes whose guild cannot be determined are denied, as are forwards from and follows into channels of other servers. `GET` requests that name no server or channel (such as `/users/@me/guilds` or `/webhooks/{webhook_id}`) are still allowed; block them with `CODEMODE_DENY`. |
 | `CODEMODE_SCOPE_CATEGORIES` | — | Channel writes are limited to channels under these category IDs |
-| `CODEMODE_ALLOW_DANGEROUS_PERMS` | `false` | Allow requests that grant Administrator, Manage Server, Manage Roles or Manage Webhooks |
+| `CODEMODE_ALLOW_DANGEROUS_PERMS` | `false` | Allow requests that grant Administrator, Manage Server, Manage Roles or Manage Webhooks, including roles handed out through invites or onboarding |
 
 ### Evaluation order
 
