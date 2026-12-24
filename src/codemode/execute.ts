@@ -1,6 +1,7 @@
 // discord_execute: per-call counting executor around policy + REST, run inside the sandbox.
 // Never write to stdout here: stdout is the MCP stdio channel (audit goes to stderr via deps.audit).
 
+import { exportRows } from './export.js';
 import { createPermissionsHelper, permissionBits, permissionNames } from './permissions.js';
 import { runInSandbox } from './sandbox.js';
 import type {
@@ -47,6 +48,8 @@ export interface ExecDeps {
   defaultGuildId: string | null;
   limits: CodeModeLimits;
   audit: (line: string) => void;
+  /** Where files.export writes; defaults to os.tmpdir()/discord-mcp-exports. */
+  exportDir?: string;
 }
 
 export function textResult(text: string, isError = false): ToolResult {
@@ -181,6 +184,8 @@ export function createExecSession(deps: ExecDeps): ExecSession {
         bits: (n) => permissionBits(n as string[]),
         effective: (o) => helper.effective(o as Parameters<typeof helper.effective>[0]),
       },
+      // Local file only: no Discord request, so it skips the policy and the request cap.
+      files: { export: (o) => exportRows(o, deps.exportDir) },
     },
   };
 }
