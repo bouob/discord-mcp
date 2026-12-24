@@ -165,6 +165,7 @@ Grant only what you use:
 ## Known issues
 
 - `moderation` (`ban`, `unban`, `kick`, `timeout`, `remove_timeout`), every `thread` action, and the `bans` / `audit_logs` / `active_threads` queries can pass arguments in the wrong order. Use Code Mode for these actions.
+- `channel.edit` ignores `name`, so it cannot rename a channel. Use Code Mode to rename.
 - `discord_batch` runs sequentially and is not transactional: completed steps are not rolled back.
 - `analytics.export_chat` fetches at most 100 messages and returns a 2,000-character preview instead of a file.
 - `interactive.send_modal` is not implemented; `interactive.send_select_menu` always fails. Buttons are sent but clicks are not handled.
