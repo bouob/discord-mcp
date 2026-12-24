@@ -65,6 +65,7 @@ interface ChannelInfo {
 
 const THREAD_TYPES = new Set([10, 11, 12]);
 const CATEGORY_TYPE = 4;
+const SNOWFLAKE_RE = /^\d{1,20}$/;
 
 function asRecord(data: unknown): Record<string, unknown> {
   return typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {};
@@ -85,6 +86,22 @@ function dangerousInValue(value: unknown, label: string): string[] {
   const bits = toBigInt(value);
   if (bits === null) throw new Error(`${label} is not a valid permission bitfield`);
   return dangerousIn(bits);
+}
+
+/** Role ids in a body field. Any other shape throws, so the request is denied instead of skipped. */
+function roleIdList(value: unknown, label: string): string[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) throw new Error(`${label} must be an array of role ids`);
+  return value.filter((r) => r !== null && r !== undefined).map(String);
+}
+
+function onboardingRoleIds(prompts: unknown): string[] {
+  if (!Array.isArray(prompts)) return [];
+  return prompts.flatMap((prompt) => {
+    const options = asRecord(prompt).options;
+    if (!Array.isArray(options)) return [];
+    return options.flatMap((option) => roleIdList(asRecord(option).role_ids, 'role_ids'));
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -167,7 +184,41 @@ class PolicyImpl implements Policy {
       }
     }
     if (scopeCategories.length > 0 && req.method !== 'GET') {
-      return this.categoryGate(m, req, channelId);
+      const reason = await this.categoryGate(m, req, channelId);
+      if (reason) return reason;
+    }
+    return this.bodyChannelGate(m, req);
+  }
+
+  /** Channels named only in the body: the source of a forward or reply, and where a followed channel posts. */
+  private async bodyChannelGate(m: MatchedOperation, req: DiscordRequest): Promise<string | null> {
+    const body = asRecord(req.body);
+    if (m.op.operationId === 'create_message') {
+      return this.bodyChannelReason('message_reference.channel_id', asRecord(body.message_reference).channel_id, false);
+    }
+    if (m.op.operationId === 'follow_channel') {
+      return this.bodyChannelReason('webhook_channel_id', body.webhook_channel_id, true);
+    }
+    return null;
+  }
+
+  private async bodyChannelReason(label: string, value: unknown, isWrite: boolean): Promise<string | null> {
+    if (value === undefined || value === null) return null;
+    const id = String(value);
+    // The id is spliced into a lookup path that bypasses the spec matcher.
+    if (!SNOWFLAKE_RE.test(id)) throw new Error(`${label} is not a snowflake id`);
+    const { scopeGuilds, scopeCategories } = this.config;
+    if (scopeGuilds.length > 0) {
+      const { guild_id: guildId } = await this.lookupChannel(id);
+      if (!guildId || !scopeGuilds.includes(guildId)) {
+        return `scope: ${label} ${id} belongs to guild ${guildId ?? '(none)'}, not in CODEMODE_SCOPE_GUILDS`;
+      }
+    }
+    if (isWrite && scopeCategories.length > 0) {
+      const category = await this.categoryOf(id);
+      if (category === null || !scopeCategories.includes(category)) {
+        return `scope: ${label} ${id} is under category ${category ?? '(none)'}, not in CODEMODE_SCOPE_CATEGORIES`;
+      }
     }
     return null;
   }
@@ -242,7 +293,7 @@ class PolicyImpl implements Policy {
     found.push(...this.overwritesDanger(body.permission_overwrites));
     const roleIds = this.roleIdsToCheck(m, body);
     if (roleIds.length > 0) {
-      found.push(...(await this.rolesDanger(m.pathParams.guild_id, roleIds)));
+      found.push(...(await this.rolesDanger(await this.guildOf(m), roleIds)));
     }
     if (found.length === 0) return null;
     return `dangerous permissions not allowed (${[...new Set(found)].join(', ')}); set CODEMODE_ALLOW_DANGEROUS_PERMS=true to permit`;
@@ -253,22 +304,29 @@ class PolicyImpl implements Policy {
     return overwrites.flatMap((o) => dangerousInValue(asRecord(o).allow, 'permission_overwrites.allow'));
   }
 
-  /** Role ids a request would assign to a member. */
+  /** Guild a request acts on: from the path, or looked up when the path only names a channel. */
+  private async guildOf(m: MatchedOperation): Promise<string | undefined> {
+    if (m.pathParams.guild_id !== undefined) return m.pathParams.guild_id;
+    const channelId = m.pathParams.channel_id;
+    return channelId === undefined ? undefined : (await this.lookupChannel(channelId)).guild_id;
+  }
+
+  /** Role ids a request would give to a member, now or later (invite, onboarding answer). */
   private roleIdsToCheck(m: MatchedOperation, body: Record<string, unknown>): string[] {
     const operationId = m.op.operationId;
     if (operationId === 'add_guild_member_role') {
       return m.pathParams.role_id === undefined ? [] : [m.pathParams.role_id];
     }
     if (operationId === 'update_guild_member' || operationId === 'add_guild_member') {
-      const roles = body.roles;
-      if (!Array.isArray(roles)) return [];
-      return roles.filter((r) => r !== null && r !== undefined).map(String);
+      return roleIdList(body.roles, 'roles');
     }
+    if (operationId === 'create_channel_invite') return roleIdList(body.role_ids, 'role_ids');
+    if (operationId === 'put_guilds_onboarding') return onboardingRoleIds(body.prompts);
     return [];
   }
 
   private async rolesDanger(guildId: string | undefined, roleIds: string[]): Promise<string[]> {
-    if (guildId === undefined) throw new Error('role assignment without guild_id in path');
+    if (guildId === undefined) throw new Error('role assignment without a guild');
     const found: string[] = [];
     for (const roleId of roleIds) {
       const permissions = await this.rolePermissions(guildId, roleId);

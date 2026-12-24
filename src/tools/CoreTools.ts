@@ -231,8 +231,9 @@ export const OPERATION_HELP: Record<string, { description: string; actions: Reco
       join: 'Join voice channel. Params: channelId, guildId',
       leave: 'Leave voice channel. Params: channelId, guildId',
       play: 'Play audio. Params: url, guildId',
+      speak: 'Beta: speak text with a Windows SAPI voice (server on Windows only). Params: text (max 1000 chars), voice?, guildId',
       stop: 'Stop audio. Params: guildId',
-      set_volume: 'Set volume (0-200). Params: volume, guildId'
+      set_volume: 'Set volume (0-100). Params: volume, guildId'
     }
   },
   moderation: {

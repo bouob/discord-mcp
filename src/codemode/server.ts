@@ -1,16 +1,13 @@
 // Code Mode MCP server: two tools (discord_search, discord_execute) over stdio, REST only.
 // Never write to stdout here: stdout is the MCP stdio channel. Logs and audit go to stderr.
 
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import {
-  CallToolRequestSchema,
-  ListToolsRequestSchema,
-} from '@modelcontextprotocol/sdk/types.js';
-import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import { Server } from '@modelcontextprotocol/server';
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import type { Tool } from '@modelcontextprotocol/server';
 import { DEFAULT_LIMITS, runExecute, textResult, toJson, truncate } from './execute.js';
 import type { CodeModeLimits, ToolResult } from './execute.js';
 import { createPolicy, policyConfigFromEnv } from './policy.js';
+import { SERVER_VERSION } from '../version.js';
 import { createRestExecutor } from './rest.js';
 import { runInSandbox } from './sandbox.js';
 import { loadSpec } from './spec.js';
@@ -82,18 +79,21 @@ export async function runCodeModeServer(): Promise<void> {
     defaultGuildId: process.env.DISCORD_GUILD_ID || null,
   });
 
-  const server = new Server(
-    { name: 'discord-mcp-server-codemode', version: '2.1.0' },
-    { capabilities: { tools: {} } },
-  );
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: codeMode.tools }));
-  server.setRequestHandler(CallToolRequestSchema, async (request) =>
-    codeMode.call(request.params.name, request.params.arguments),
-  );
+  const createMcpServer = (): Server => {
+    const server = new Server(
+      { name: 'discord-mcp-server-codemode', version: SERVER_VERSION },
+      { capabilities: { tools: {} } },
+    );
+    server.setRequestHandler('tools/list', async () => ({ tools: codeMode.tools }));
+    server.setRequestHandler('tools/call', async (request) =>
+      codeMode.call(request.params.name, request.params.arguments),
+    );
+    return server;
+  };
 
   process.stderr.write(
     `[Discord MCP] Running in CODEMODE (2 tools, read-only: ${policyConfig.readOnly})\n`,
   );
   if (!token) process.stderr.write('[Discord MCP] DISCORD_TOKEN is not set: discord_execute is disabled\n');
-  await server.connect(new StdioServerTransport());
+  serveStdio(createMcpServer);
 }

@@ -9,15 +9,12 @@
  */
 
 import 'dotenv/config';
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import {
-  CallToolRequestSchema,
-  ListToolsRequestSchema,
-} from '@modelcontextprotocol/sdk/types.js';
+import { SERVER_VERSION } from './version.js';
+import { Server, type CallToolRequest, type CallToolResult, type Tool } from '@modelcontextprotocol/server';
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
 
 import { DiscordService } from './discord-service.js';
-import { createSseHttpServer, SSE_HOST } from './sse.js';
+import { assertStdioOnly } from './transport.js';
 import { AutomationManager } from './core/AutomationManager.js';
 import { DiscordController } from './core/DiscordController.js';
 import { UnifiedExecutor, createUnifiedExecutor } from './core/UnifiedExecutor.js';
@@ -25,6 +22,13 @@ import { CORE_TOOLS, getAllCoreTools, getOperationHelp } from './tools/CoreTools
 
 // Mode routing: DISCORD_MCP_MODE wins; DISCORD_MCP_LEGACY=true is the backward-compatible alias.
 const MODE = process.env.DISCORD_MCP_MODE ?? (process.env.DISCORD_MCP_LEGACY === 'true' ? 'legacy' : 'hybrid');
+
+try {
+  assertStdioOnly(process.env);
+} catch (error) {
+  console.error(`[Discord MCP] ${(error as Error).message}`);
+  process.exit(1);
+}
 
 if (MODE === 'codemode') {
   import('./codemode/server.js')
@@ -49,18 +53,6 @@ if (MODE === 'codemode') {
 async function runHybridServer() {
   console.error('[Discord MCP] Running in HYBRID mode (4 core tools)');
 
-  const server = new Server(
-    {
-      name: 'discord-mcp-server-hybrid',
-      version: '2.1.0',
-    },
-    {
-      capabilities: {
-        tools: {},
-      },
-    }
-  );
-
   let discordService: DiscordService;
   let automationManager: AutomationManager;
   let discordController: DiscordController;
@@ -75,13 +67,8 @@ async function runHybridServer() {
     unifiedExecutor = createUnifiedExecutor(automationManager);
   }
 
-  // List tools handler - returns the 4 core tools
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: getAllCoreTools()
-  }));
-
   // Call tool handler
-  server.setRequestHandler(CallToolRequestSchema, async (request) => {
+  async function callTool(request: CallToolRequest): Promise<CallToolResult> {
     const { name, arguments: args } = request.params;
 
     try {
@@ -203,24 +190,25 @@ async function runHybridServer() {
         isError: true
       };
     }
-  });
+  }
+
+  // A server instance holds one connection, so every connection gets a fresh one.
+  function createMcpServer(): Server {
+    const server = new Server(
+      { name: 'discord-mcp-server-hybrid', version: SERVER_VERSION },
+      { capabilities: { tools: {} } }
+    );
+    server.setRequestHandler('tools/list', async () => ({ tools: getAllCoreTools() as Tool[] }));
+    server.setRequestHandler('tools/call', callTool);
+    return server;
+  }
 
   // Start server
   async function runServer() {
     await initializeDiscord();
 
-    const transportType = process.env.MCP_TRANSPORT || 'stdio';
-
-    if (transportType === 'sse') {
-      const port = parseInt(process.env.MCP_PORT || '3000', 10);
-      createSseHttpServer(server, port).listen(port, SSE_HOST, () => {
-        console.error(`[Discord MCP] SSE server running on http://${SSE_HOST}:${port}/sse`);
-      });
-    } else {
-      const transport = new StdioServerTransport();
-      await server.connect(transport);
-      console.error('[Discord MCP] Connected via stdio');
-    }
+    serveStdio(createMcpServer);
+    console.error('[Discord MCP] Serving over stdio');
   }
 
   runServer().catch(error => {

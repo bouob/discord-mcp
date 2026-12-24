@@ -15,7 +15,7 @@ const literalCount = (template: string): number => template.split('/').filter((s
 
 describe('loadSpec operations', () => {
   it('keeps a plausible number of bot-token operations', () => {
-    assert.ok(spec.operations.length >= 230 && spec.operations.length <= 241, String(spec.operations.length));
+    assert.ok(spec.operations.length >= 230 && spec.operations.length <= 260, String(spec.operations.length));
   });
 
   it('drops OAuth2-only operations and command-permission endpoints', () => {

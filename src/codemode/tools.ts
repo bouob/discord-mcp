@@ -1,7 +1,7 @@
 // MCP tool definitions for Code Mode. Kept compact: the whole tools/list must stay <= 4,000 chars.
 // Never write to stdout here: stdout is the MCP stdio channel.
 
-import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import type { Tool } from '@modelcontextprotocol/server';
 
 const SEARCH_DESCRIPTION = [
   'Search the Discord REST API v10 spec by running JavaScript. `code` is an async arrow function; its return value is returned as JSON (truncated at 24000 chars). Call this before discord_execute to find paths, parameters and bodies.',
@@ -35,6 +35,9 @@ const EXECUTE_DESCRIPTION = [
   'declare const permissions: {',
   '  names(bitfield: string): Promise<string[]>; bits(names: string[]): Promise<string>;',
   '  effective(o: { guildId: string; userId: string; channelId?: string }): Promise<string[]>;',
+  '};',
+  'declare const files: { // local file under os.tmpdir()/discord-mcp-exports; allowed when read-only',
+  "  export(o: { rows: object[]; format: 'csv'|'json'; name?: string }): Promise<{ path: string; rows: number; bytes: number }>;",
   '};',
   '',
   "async () => (await discord.request({ method: 'GET', path: '/guilds/' + defaultGuildId + '/channels' })).data.map(c => c.name)",

@@ -381,6 +381,11 @@ export class AutomationManager {
     return await this.discordService.playAudio(parsed.guildId, parsed.audioUrl);
   }
 
+  async speakText(guildId: string, text: string, voice?: string): Promise<string> {
+    const parsed = schemas.SpeakTextSchema.parse({ guildId, text, voice });
+    return await this.discordService.speakText(parsed.guildId, parsed.text, parsed.voice);
+  }
+
   async stopAudio(guildId: string): Promise<string> {
     const parsed = schemas.StopAudioSchema.parse({ guildId });
     return await this.discordService.stopAudio(parsed.guildId);

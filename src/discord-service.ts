@@ -74,11 +74,21 @@ import {
   createAudioResource,
   AudioPlayerStatus,
   VoiceConnectionStatus,
+  entersState,
+  AudioResource,
   getVoiceConnection,
   VoiceConnection,
-  AudioPlayer
+  AudioPlayer,
+  StreamType
 } from '@discordjs/voice';
-import { resolveUploadPath, UPLOAD_DIR_ENV } from './upload-path.js';
+import { Readable } from 'node:stream';
+import { resolveUploadSource, UPLOAD_DIR_ENV } from './upload-path.js';
+import { loadAudio } from './audio-source.js';
+import { synthesizeSapi } from './tts-sapi.js';
+
+const VOICE_READY_TIMEOUT_MS = 15_000;
+const AUDIO_START_TIMEOUT_MS = 15_000;
+const PCM_BYTES_PER_SECOND = 48_000 * 2 * 2;
 
 export class DiscordService {
   private client: Client;
@@ -86,6 +96,8 @@ export class DiscordService {
   private isReady: boolean = false;
   private audioPlayers: Map<string, AudioPlayer> = new Map();
   private voiceConnections: Map<string, VoiceConnection> = new Map();
+  private audioResources: Map<string, AudioResource> = new Map();
+  private audioVolumes: Map<string, number> = new Map();
 
   constructor() {
     this.client = new Client({
@@ -1562,12 +1574,27 @@ Boosts:
         adapterCreator: guild.voiceAdapterCreator,
       });
 
+      // Report success only once Discord accepts the connection. A rejected handshake (for example a voice server
+      // that requires DAVE end-to-end encryption) leaves it cycling through signalling instead of throwing.
+      try {
+        await entersState(connection, VoiceConnectionStatus.Ready, VOICE_READY_TIMEOUT_MS);
+      } catch {
+        const status = connection.state.status;
+        connection.destroy();
+        this.voiceConnections.delete(guild.id);
+        this.audioPlayers.get(guild.id)?.stop();
+        this.audioPlayers.delete(guild.id);
+        throw new Error(`Voice connection did not become ready within ${VOICE_READY_TIMEOUT_MS / 1000}s (last status: ${status})`);
+      }
+
       // Store connection
       this.voiceConnections.set(guild.id, connection);
 
       // Create audio player for this guild if it doesn't exist
       if (!this.audioPlayers.has(guild.id)) {
         const player = createAudioPlayer();
+        // Without a listener an 'error' event would crash the process; playAudio reports errors per call.
+        player.on('error', (error) => console.error(`Audio player error in ${guild.id}: ${error.message}`));
         this.audioPlayers.set(guild.id, player);
         connection.subscribe(player);
       }
@@ -1590,7 +1617,8 @@ Boosts:
     try {
       connection.destroy();
       this.voiceConnections.delete(resolvedGuildId);
-      
+      this.audioResources.delete(resolvedGuildId);
+
       // Clean up audio player
       const player = this.audioPlayers.get(resolvedGuildId);
       if (player) {
@@ -1605,38 +1633,59 @@ Boosts:
   }
 
   async playAudio(guildId: string, audioUrl: string): Promise<string> {
+    const { guildId: resolvedGuildId, player } = this.getVoicePlayer(guildId);
+    try {
+      // Ogg/WebM Opus at full volume plays without ffmpeg or an encoder; anything else, or a changed volume,
+      // goes through ffmpeg (inlineVolume needs raw PCM).
+      const { stream, type } = await loadAudio(audioUrl, process.env[UPLOAD_DIR_ENV]);
+      const volume = this.audioVolumes.get(resolvedGuildId) ?? 1;
+      await this.startPlayback(resolvedGuildId, player, stream, type, volume !== 1);
+      return `Started playing audio from: ${audioUrl}`;
+    } catch (error) {
+      throw new Error(`Failed to play audio: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  async speakText(guildId: string, text: string, voice?: string): Promise<string> {
+    const { guildId: resolvedGuildId, player } = this.getVoicePlayer(guildId);
+    try {
+      // SAPI gives raw PCM, so volume works without ffmpeg (opusscript encodes it).
+      const pcm = await synthesizeSapi(text, voice || undefined);
+      await this.startPlayback(resolvedGuildId, player, Readable.from(pcm, { objectMode: false }), StreamType.Raw, true);
+      return `Started speaking ${(pcm.length / PCM_BYTES_PER_SECOND).toFixed(1)}s of audio`;
+    } catch (error) {
+      throw new Error(`Failed to speak: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  private getVoicePlayer(guildId: string): { guildId: string; player: AudioPlayer } {
     this.ensureReady();
     const resolvedGuildId = this.resolveGuildId(guildId);
-    
-    const connection = this.voiceConnections.get(resolvedGuildId);
-    if (!connection) {
+    if (!this.voiceConnections.get(resolvedGuildId)) {
       throw new Error("Bot is not connected to a voice channel in this server");
     }
-
     const player = this.audioPlayers.get(resolvedGuildId);
     if (!player) {
       throw new Error("Audio player not initialized for this server");
     }
+    return { guildId: resolvedGuildId, player };
+  }
 
+  /** Plays a stream and resolves once the player is actually playing, or rejects on the first player error. */
+  private async startPlayback(guildId: string, player: AudioPlayer, stream: Readable, type: StreamType, inlineVolume: boolean): Promise<void> {
+    const resource = createAudioResource(stream, { inputType: type, inlineVolume });
+    resource.volume?.setVolume(this.audioVolumes.get(guildId) ?? 1);
+    this.audioResources.set(guildId, resource);
+    let onError: ((error: Error) => void) | undefined;
     try {
-      // Create audio resource from URL or file path
-      const resource = createAudioResource(audioUrl);
-      
-      // Play the audio
-      player.play(resource);
-
-      // Wait for the player to become idle or error
-      return new Promise((resolve, reject) => {
-        player.once(AudioPlayerStatus.Playing, () => {
-          resolve(`Started playing audio from: ${audioUrl}`);
-        });
-
-        player.once('error', (error) => {
-          reject(new Error(`Audio playback error: ${error.message}`));
-        });
+      const failed = new Promise<never>((_, reject) => {
+        onError = (error) => reject(new Error(`Audio playback error: ${error.message}`));
+        player.once('error', onError);
       });
-    } catch (error) {
-      throw new Error(`Failed to play audio: ${error instanceof Error ? error.message : String(error)}`);
+      player.play(resource);
+      await Promise.race([entersState(player, AudioPlayerStatus.Playing, AUDIO_START_TIMEOUT_MS), failed]);
+    } finally {
+      if (onError) player.off('error', onError);
     }
   }
 
@@ -1661,18 +1710,18 @@ Boosts:
     this.ensureReady();
     const resolvedGuildId = this.resolveGuildId(guildId);
     
-    // Note: Discord.js voice doesn't have built-in volume control
-    // You would need to use a transformer stream or external library
-    // For now, we'll return a message indicating this limitation
-    
-    const player = this.audioPlayers.get(resolvedGuildId);
-    if (!player) {
-      throw new Error("No audio player found for this server");
+    if (!Number.isFinite(volume) || volume < 0 || volume > 100) {
+      throw new Error("Volume must be a number from 0 to 100");
     }
+    this.audioVolumes.set(resolvedGuildId, volume / 100);
 
-    // This is a placeholder - actual volume control would require
-    // additional implementation with audio transformers
-    return `Volume control is not directly supported. Consider using audio processing libraries for volume adjustment. Requested volume: ${volume}%`;
+    // Only a resource created with inlineVolume can change while playing; otherwise the level applies to the next play.
+    const current = this.audioResources.get(resolvedGuildId);
+    if (current?.volume && !current.ended) {
+      current.volume.setVolume(volume / 100);
+      return `Volume set to ${volume}%`;
+    }
+    return `Volume set to ${volume}%; it applies from the next voice.play or voice.speak (voice.play at a volume other than 100% needs ffmpeg)`;
   }
 
   async getVoiceConnections(): Promise<string> {
@@ -3773,9 +3822,10 @@ ${formattedRoles.join('\n\n')}`;
     }
 
     try {
+      const image = await resolveUploadSource(imageUrl, process.env[UPLOAD_DIR_ENV]);
       const emojiOptions: any = {
         name,
-        attachment: imageUrl,
+        attachment: image.data,
         reason: 'Emoji created via Discord MCP'
       };
 
@@ -3892,11 +3942,12 @@ ${formattedRoles.join('\n\n')}`;
     }
 
     try {
+      const image = await resolveUploadSource(imageUrl, process.env[UPLOAD_DIR_ENV]);
       const stickerOptions = {
         name,
         description,
         tags,
-        file: imageUrl,
+        file: { attachment: image.data, name: image.name },
         reason: 'Sticker created via Discord MCP'
       };
 
@@ -3984,17 +4035,15 @@ ${formattedRoles.join('\n\n')}`;
     if (!channelId || !filePath) {
       throw new Error("Channel ID and file path are required");
     }
-    const source = resolveUploadPath(filePath, process.env[UPLOAD_DIR_ENV]);
-
     const channel = this.client.channels.cache.get(channelId) as TextChannel;
     if (!channel || channel.type !== ChannelType.GuildText) {
       throw new Error("Channel not found or not a text channel");
     }
+    const source = await resolveUploadSource(filePath, process.env[UPLOAD_DIR_ENV]);
 
     try {
-      // Create attachment from file path or URL
-      const attachment = new AttachmentBuilder(source, { 
-        name: fileName || undefined 
+      const attachment = new AttachmentBuilder(source.data, {
+        name: fileName || source.name
       });
 
       const messageOptions: any = {

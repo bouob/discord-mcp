@@ -45,6 +45,15 @@ test('paths outside the upload directory are rejected', () => {
   assert.throws(() => resolveUploadPath(path.join('sub', '..', '..', 'secret.env'), uploadDir), /outside/);
 });
 
+test('escaping paths are rejected before the filesystem is touched', (t) => {
+  const realpath = t.mock.method(fs, 'realpathSync');
+  const unc = '\\\\attacker.example\\share\\x.png';
+  assert.throws(() => resolveUploadPath(unc, uploadDir), /outside/);
+  assert.throws(() => resolveUploadPath(outsideFile, uploadDir), /outside/);
+  const touched = realpath.mock.calls.map((call) => String(call.arguments[0]));
+  assert.ok(!touched.some((p) => p.includes('attacker.example') || p === outsideFile), touched.join(', '));
+});
+
 test('missing files and directories are rejected', () => {
   assert.throws(() => resolveUploadPath('nope.txt', uploadDir), /not found/);
   assert.throws(() => resolveUploadPath('sub', uploadDir), /Not a file/);

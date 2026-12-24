@@ -6,9 +6,10 @@
 |--------|-------------|-----------------|
 | join | Join voice channel | guildId, channelId |
 | leave | Leave voice channel | guildId, channelId |
-| play | Play audio file/URL | guildId, url |
+| play | Play an audio file from a public http(s) URL or `DISCORD_MCP_UPLOAD_DIR` | guildId, url |
+| speak | Beta: say text aloud with a Windows SAPI voice (server must run on Windows) | guildId, text (max 1000 chars), voice? |
 | stop | Stop audio playback | guildId |
-| set_volume | No-op: volume is not applied (known issue) | guildId, volume |
+| set_volume | Volume 0-100 for the current or next audio | guildId, volume |
 
 > **Note**: `volume` accepts both number (`50`) and string (`"50"`).
 
@@ -44,8 +45,31 @@
 }
 ```
 
+### Speak text (beta)
+Beta, Windows only: on any other OS the call fails with a clear error. The bot must already be in a voice channel (`join` first). `voice` is optional: it defaults to
+`DISCORD_MCP_TTS_VOICE`, or `Microsoft Yating` (Taiwan Mandarin). An unknown voice fails with the list of
+installed voices. Speech is raw PCM, so it plays and changes volume without FFmpeg.
+```json
+{
+  "operation": "voice",
+  "action": "speak",
+  "params": {
+    "guildId": "server_id",
+    "text": "大家好，我是 Claude。"
+  }
+}
+```
+
 ### Set volume
-`set_volume` is accepted but has no effect (known issue).
+```json
+{
+  "operation": "voice",
+  "action": "set_volume",
+  "params": { "guildId": "server_id", "volume": 50 }
+}
+```
+Speech and audio that started below 100% change at once; otherwise the level applies from the next `play` or
+`speak`. `play` at a volume other than 100% needs FFmpeg.
 
 ### Stop audio
 ```json
@@ -101,9 +125,6 @@ Complete audio playback sequence:
 
 ## Supported Audio Formats
 
-- MP3 (.mp3)
-- WAV (.wav)
-- OGG (.ogg)
-- FLAC (.flac)
-- WebM (.webm)
-- YouTube URLs (with proper setup)
+- Ogg Opus and WebM Opus play as-is
+- MP3, WAV, FLAC, MP4/M4A and Ogg Vorbis need FFmpeg on `PATH`
+- Playlists, streams and video pages (such as YouTube URLs) are refused

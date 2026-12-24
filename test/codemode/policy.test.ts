@@ -40,6 +40,9 @@ const OPS: SpecOperation[] = [
   },
   { operationId: 'execute_webhook', method: 'POST', pathTemplate: '/webhooks/{webhook_id}/{webhook_token}' },
   { operationId: 'get_my_user', method: 'GET', pathTemplate: '/users/@me' },
+  { operationId: 'create_channel_invite', method: 'POST', pathTemplate: '/channels/{channel_id}/invites' },
+  { operationId: 'put_guilds_onboarding', method: 'PUT', pathTemplate: '/guilds/{guild_id}/onboarding' },
+  { operationId: 'follow_channel', method: 'POST', pathTemplate: '/channels/{channel_id}/followers' },
 ];
 
 function matchTemplate(template: string, path: string): Record<string, string> | null {
@@ -374,4 +377,66 @@ test('policyConfigFromEnv parses lists and flags', () => {
   assert.equal(policyConfigFromEnv({ CODEMODE_READ_ONLY: 'FALSE' }).readOnly, true);
   assert.equal(policyConfigFromEnv({ CODEMODE_READ_ONLY: '' }).readOnly, true);
   assert.equal(policyConfigFromEnv({ CODEMODE_ALLOW_DANGEROUS_PERMS: '1' }).allowDangerousPerms, false);
+});
+
+// ---------------------------------------------------------------------------
+// Roles and channels named only in the request body
+// ---------------------------------------------------------------------------
+
+async function assertDenied(config: Partial<PolicyConfig>, request: DiscordRequest, reason: RegExp) {
+  const d = await setup(config).policy.check(request);
+  assert.equal(d.ok, false);
+  assert.match(!d.ok ? d.reason : '', reason);
+}
+
+async function assertAllowed(config: Partial<PolicyConfig>, request: DiscordRequest) {
+  const d = await setup(config).policy.check(request);
+  assert.equal(d.ok, true, d.ok ? '' : d.reason);
+}
+
+const invite = (body: unknown) => req('POST', '/channels/10/invites', body);
+const onboarding = (roleIds: unknown) =>
+  req('PUT', `/guilds/${GUILD_A}/onboarding`, {
+    prompts: [{ id: '1', title: 'q', options: [{ title: 'safe', role_ids: ['700'] }, { title: 'x', role_ids: roleIds }] }],
+  });
+
+test('invite role_ids: a role with dangerous permissions is denied', async () => {
+  await assertDenied({}, invite({ role_ids: ['700', '702'] }), /ADMINISTRATOR/);
+});
+
+test('invite role_ids: safe roles, null and no roles pass', async () => {
+  await assertAllowed({}, invite({ role_ids: ['700'] }));
+  await assertAllowed({}, invite({ role_ids: null }));
+  await assertAllowed({}, invite({ max_age: 60 }));
+  await assertAllowed({ allowDangerousPerms: true }, invite({ role_ids: ['702'] }));
+});
+
+test('invite role_ids: the string form fails closed', async () => {
+  await assertDenied({}, invite({ role_ids: '702' }), /role_ids must be an array/);
+});
+
+test('onboarding option role_ids: a dangerous role is denied, safe roles pass', async () => {
+  await assertDenied({}, onboarding(['701']), /MANAGE_ROLES/);
+  await assertAllowed({}, onboarding(['700']));
+  await assertAllowed({}, onboarding(null));
+});
+
+test('message_reference: a channel in an out-of-scope guild is denied', async () => {
+  const forward = (channelId: string) =>
+    req('POST', '/channels/10/messages', { message_reference: { type: 1, channel_id: channelId, message_id: '1' } });
+  await assertDenied({ scopeGuilds: [GUILD_A] }, forward('20'), /message_reference\.channel_id 20 .*CODEMODE_SCOPE_GUILDS/);
+  await assertDenied({ scopeGuilds: [GUILD_A] }, forward('404'), /scope check failed/);
+  await assertAllowed({ scopeGuilds: [GUILD_A] }, forward('11'));
+  await assertAllowed({}, forward('20'));
+});
+
+test('message_reference: a plain reply without channel_id passes', async () => {
+  await assertAllowed({ scopeGuilds: [GUILD_A] }, req('POST', '/channels/10/messages', { message_reference: { message_id: '1' } }));
+});
+
+test('follow_channel: the target channel must be inside the guild and category scope', async () => {
+  const follow = (target: string) => req('POST', '/channels/10/followers', { webhook_channel_id: target });
+  await assertDenied({ scopeGuilds: [GUILD_A] }, follow('20'), /webhook_channel_id 20 .*CODEMODE_SCOPE_GUILDS/);
+  await assertDenied({ scopeCategories: [CAT_OK] }, follow('11'), /webhook_channel_id 11 .*CODEMODE_SCOPE_CATEGORIES/);
+  await assertAllowed({ scopeGuilds: [GUILD_A], scopeCategories: [CAT_OK] }, follow('10'));
 });

@@ -234,6 +234,10 @@ export const OPERATION_MAPPINGS: Record<string, OperationConfig> = {
         method: 'playAudio',
         paramMap: { url: 'audioUrl' }
       },
+      speak: {
+        method: 'speakText',
+        paramMap: { content: 'text', message: 'text' }
+      },
       stop: {
         method: 'stopAudio'
       },

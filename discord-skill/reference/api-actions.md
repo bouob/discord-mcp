@@ -65,9 +65,10 @@ Maintained by hand from `src/core/ActionMappings.ts`. The action names here are 
 |--------|--------|-------------|
 | join | channelId | Join voice channel |
 | leave | - | Leave voice channel |
-| play | url | Play audio |
+| play | url | Play an audio file (Ogg, MP3, WAV, FLAC, WebM, MP4/M4A) from a public http(s) URL or `DISCORD_MCP_UPLOAD_DIR` |
+| speak | text (max 1000 chars), voice? | Beta: say text aloud with a Windows SAPI voice (default `DISCORD_MCP_TTS_VOICE` or `Microsoft Yating`); server must run on Windows; no FFmpeg needed |
 | stop | - | Stop audio |
-| set_volume | volume (0-100) | Set volume |
+| set_volume | volume (0-100) | Set volume; changes the current audio at once if it is speech or started below 100%, otherwise applies from the next play or speak (`play` below 100% needs FFmpeg) |
 
 ### moderation
 | Action | Params | Description |
@@ -139,7 +140,7 @@ Maintained by hand from `src/core/ActionMappings.ts`. The action names here are 
 ### file
 | Action | Params | Description |
 |--------|--------|-------------|
-| upload | channelId, filePath, [fileName, content] | Upload a file: an http(s) URL, or a path inside `DISCORD_MCP_UPLOAD_DIR` (refused when that is unset) |
+| upload | channelId, filePath, [fileName, content] | Upload a file: an http(s) URL on a public address, or a path inside `DISCORD_MCP_UPLOAD_DIR` (refused when that is unset) |
 | get_attachments | channelId, messageId | List attachments of a message |
 | read_images | channelId, [messageId, limit, includeMetadata, downloadImages] | Read image attachments; `limit` is 1-10 |
 
