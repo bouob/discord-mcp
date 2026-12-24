@@ -41,8 +41,6 @@ const ENTRIES: PermEntry[] = Object.entries(PermissionsBitField.Flags)
 const NAME_TO_BIT = new Map<string, bigint>(ENTRIES.map((e) => [e.name, e.bit]));
 NAME_TO_BIT.set('MANAGE_EMOJIS_AND_STICKERS', PermissionsBitField.Flags.ManageGuildExpressions);
 
-const ALL_BITS = ENTRIES.reduce((acc, e) => acc | e.bit, 0n);
-
 // ---------------------------------------------------------------------------
 // Pure helpers
 // ---------------------------------------------------------------------------
@@ -85,17 +83,6 @@ export function hasDangerous(bitfield: string): string[] {
 // Effective permissions
 // ---------------------------------------------------------------------------
 
-interface RoleData {
-  id: string;
-  permissions: string;
-}
-interface Overwrite {
-  id: string;
-  type: number | string;
-  allow: string;
-  deny: string;
-}
-
 function asRecord(data: unknown): Record<string, unknown> {
   return typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {};
 }
@@ -110,44 +97,6 @@ async function fetchJson(rest: RestExecutor, path: string): Promise<Record<strin
   return asRecord(res.data);
 }
 
-function big(value: unknown): bigint {
-  return toBigInt(value) ?? 0n;
-}
-
-function baseBits(roles: RoleData[], guildId: string, memberRoles: Set<string>): bigint {
-  let bits = 0n;
-  for (const role of roles) {
-    if (role.id === guildId || memberRoles.has(role.id)) bits |= big(role.permissions);
-  }
-  return bits;
-}
-
-function applyOverwrites(
-  base: bigint,
-  overwrites: Overwrite[],
-  ctx: { guildId: string; userId: string; memberRoles: Set<string> },
-): bigint {
-  let bits = base;
-  const everyone = overwrites.find((o) => Number(o.type) === 0 && o.id === ctx.guildId);
-  if (everyone) bits = (bits & ~big(everyone.deny)) | big(everyone.allow);
-  let deny = 0n;
-  let allow = 0n;
-  for (const o of overwrites) {
-    if (Number(o.type) === 0 && o.id !== ctx.guildId && ctx.memberRoles.has(o.id)) {
-      deny |= big(o.deny);
-      allow |= big(o.allow);
-    }
-  }
-  bits = (bits & ~deny) | allow;
-  const member = overwrites.find((o) => Number(o.type) === 1 && o.id === ctx.userId);
-  if (member) bits = (bits & ~big(member.deny)) | big(member.allow);
-  return bits;
-}
-
-function hasAdmin(bits: bigint): boolean {
-  return (bits & PermissionsBitField.Flags.Administrator) !== 0n;
-}
-
 const SNOWFLAKE_RE = /^\d{1,20}$/;
 
 // These ids are spliced into paths that bypass the policy gate, so they must be plain snowflakes.
@@ -159,24 +108,17 @@ function assertSnowflakes(opts: Record<string, unknown>): void {
   }
 }
 
+// Discord computes roles, overwrites and implicit denials; a thread takes its parent channel's overwrites.
+// With a channelId the channel alone decides which server is asked about: guildId is not cross-checked.
 async function computeEffective(
   rest: RestExecutor,
   opts: { guildId: string; userId: string; channelId?: string },
 ): Promise<string[]> {
   const { guildId, userId, channelId } = opts ?? {};
   assertSnowflakes({ guildId: guildId ?? null, userId: userId ?? null, channelId });
-  const guild = await fetchJson(rest, `/guilds/${guildId}`);
-  if (String(guild.owner_id) === userId) return namesFromBits(ALL_BITS);
-  const member = await fetchJson(rest, `/guilds/${guildId}/members/${userId}`);
-  const memberRoles = new Set(((member.roles as unknown[]) ?? []).map(String));
-  let bits = baseBits((guild.roles as RoleData[]) ?? [], guildId, memberRoles);
-  if (hasAdmin(bits)) return namesFromBits(ALL_BITS);
-  if (channelId !== undefined) {
-    const channel = await fetchJson(rest, `/channels/${channelId}`);
-    const overwrites = (channel.permission_overwrites as Overwrite[]) ?? [];
-    bits = applyOverwrites(bits, overwrites, { guildId, userId, memberRoles });
-  }
-  return namesFromBits(bits);
+  const scope = channelId === undefined ? `guilds/${guildId}` : `channels/${channelId}`;
+  const data = await fetchJson(rest, `/${scope}/permissions/member/${userId}`);
+  return permissionNames(data.permissions as string);
 }
 
 export function createPermissionsHelper(rest: RestExecutor): PermissionsHelper {

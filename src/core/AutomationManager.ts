@@ -544,7 +544,7 @@ export class AutomationManager {
 
   async banMember(guildId?: string, userId?: string, reason?: string, deleteMessageSeconds?: number): Promise<string> {
     const parsed = schemas.BanMemberSchema.parse({ guildId, userId, reason, deleteMessageSeconds });
-    return await this.discordService.banMember(parsed.guildId, parsed.userId, parsed.reason);
+    return await this.discordService.banMember(parsed.guildId, parsed.userId, parsed.reason, parsed.deleteMessageSeconds);
   }
 
   async unbanMember(guildId?: string, userId?: string, reason?: string): Promise<string> {

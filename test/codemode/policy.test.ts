@@ -225,6 +225,14 @@ test('scopeGuilds: lookup failure fails closed', async () => {
   assert.match(!d.ok ? d.reason : '', /denied/);
 });
 
+test('scopeCategories alone: writes naming no guild or channel fail closed; reads pass', async () => {
+  const { policy, calls } = setup({ scopeCategories: [CAT_OK] });
+  const write = await policy.check(req('POST', '/webhooks/1/tok', { content: 'x' }));
+  assert.match(write.ok ? '' : write.reason, /no guild or channel.*CODEMODE_SCOPE_CATEGORIES/);
+  assert.equal((await policy.check(req('GET', '/users/@me'))).ok, true);
+  assert.equal(calls.length, 0);
+});
+
 test('scopeCategories: write under allowed category passes, other category rejected', async () => {
   const { policy } = setup({ scopeCategories: [CAT_OK] });
   assert.equal((await policy.check(req('POST', '/channels/10/messages'))).ok, true);

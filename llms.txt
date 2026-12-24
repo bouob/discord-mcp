@@ -2,7 +2,7 @@
 
 > MCP server that lets LLM agents manage Discord servers (messages, channels, roles, moderation, threads, voice, webhooks, events) through four tools: discord_execute, discord_query, discord_batch, discord_help. A two-tool Code Mode (DISCORD_MCP_MODE=codemode: discord_search + discord_execute over the Discord OpenAPI spec, sandboxed, read-only by default) is also available.
 
-All IDs are strings. Most server-scoped actions accept an optional guildId that falls back to DISCORD_GUILD_ID. Some moderation and thread actions have known argument-order bugs; read the usage guide before calling them.
+All IDs are strings. Most server-scoped actions accept an optional guildId that falls back to DISCORD_GUILD_ID.
 
 ## Docs
 

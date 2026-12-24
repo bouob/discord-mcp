@@ -19,6 +19,15 @@ export interface OperationConfig {
   queryResource?: string;
 }
 
+export const CHANNEL_CREATE_METHODS: Record<string, string> = {
+  text: 'createTextChannel',
+  voice: 'createVoiceChannel',
+  forum: 'createForumChannel',
+  announcement: 'createAnnouncementChannel',
+  stage: 'createStageChannel',
+  category: 'createCategory'
+};
+
 /**
  * Complete mapping of all 93 tools to the unified API
  */
@@ -93,15 +102,7 @@ export const OPERATION_MAPPINGS: Record<string, OperationConfig> = {
         method: 'createChannel',
         transform: (params) => {
           const type = params.type as string || 'text';
-          const methodMap: Record<string, string> = {
-            text: 'createTextChannel',
-            voice: 'createVoiceChannel',
-            forum: 'createForumChannel',
-            announcement: 'createAnnouncementChannel',
-            stage: 'createStageChannel',
-            category: 'createCategory'
-          };
-          return { ...params, _method: methodMap[type] || 'createTextChannel' };
+          return { ...params, _method: CHANNEL_CREATE_METHODS[type] || 'createTextChannel' };
         }
       },
       edit: {

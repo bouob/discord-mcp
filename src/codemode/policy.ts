@@ -174,8 +174,8 @@ class PolicyImpl implements Policy {
     }
     // Writes that name neither a guild nor a channel (webhook execute, /users/@me, stage
     // instances, ...) cannot be tied to a scope, so they fail closed.
-    if (guildId === undefined && channelId === undefined && scopeGuilds.length > 0 && req.method !== 'GET') {
-      return 'scope: write targets no guild or channel, denied while CODEMODE_SCOPE_GUILDS is set';
+    if (guildId === undefined && channelId === undefined && req.method !== 'GET') {
+      return 'scope: write targets no guild or channel, denied while CODEMODE_SCOPE_GUILDS or CODEMODE_SCOPE_CATEGORIES is set';
     }
     if (guildId === undefined && channelId !== undefined && scopeGuilds.length > 0) {
       const channel = await this.lookupChannel(channelId);

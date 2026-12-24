@@ -2,8 +2,6 @@
 
 ## Actions via `discord_execute`
 
-> **Known issue (hybrid mode):** all thread actions can pass arguments in the wrong order. Use Code Mode (`DISCORD_MCP_MODE=codemode`) for them, or verify the result after each call.
-
 | Action | Description | Required Params |
 |--------|-------------|-----------------|
 | create | Create a new thread | channelId, name |

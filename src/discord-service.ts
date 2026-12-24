@@ -83,6 +83,7 @@ import {
 } from '@discordjs/voice';
 import { Readable } from 'node:stream';
 import { resolveUploadSource, UPLOAD_DIR_ENV } from './upload-path.js';
+import { displayChannelName, isHiddenChannel } from './channel-name.js';
 import { loadAudio } from './audio-source.js';
 import { synthesizeSapi } from './tts-sapi.js';
 
@@ -1346,7 +1347,7 @@ Boosts:
     }
 
     const channels = guild.channels.cache.filter(c => 
-      c.name.toLowerCase() === channelName.toLowerCase()
+      !isHiddenChannel(c) && c.name.toLowerCase() === channelName.toLowerCase()
     );
 
     if (channels.size === 0) {
@@ -1379,7 +1380,7 @@ Boosts:
     }
 
     const channelList = channels.map(c => 
-      `- ${ChannelType[c.type]} channel: ${c.name} (ID: ${c.id})`
+      `- ${ChannelType[c.type]} channel: ${displayChannelName(c)} (ID: ${c.id})`
     ).join('\n');
     
     return `Retrieved ${channels.size} channels:\n${channelList}`;
@@ -1434,6 +1435,7 @@ Boosts:
 
     const categories = guild.channels.cache.filter(c => 
       c.type === ChannelType.GuildCategory && 
+      !isHiddenChannel(c) &&
       c.name.toLowerCase() === categoryName.toLowerCase()
     );
 
@@ -1472,7 +1474,7 @@ Boosts:
     }
 
     const channelList = channels.map(c => 
-      `- ${ChannelType[c.type]} channel: ${c.name} (ID: ${c.id})`
+      `- ${ChannelType[c.type]} channel: ${displayChannelName(c)} (ID: ${c.id})`
     ).join('\n');
     
     return `Retrieved ${channels.size} channels:\n${channelList}`;
@@ -1747,7 +1749,7 @@ Boosts:
   }
 
   // Moderation Tools
-  async banMember(guildId: string | undefined, userId: string, reason?: string): Promise<string> {
+  async banMember(guildId: string | undefined, userId: string, reason?: string, deleteMessageSeconds?: number): Promise<string> {
     this.ensureReady();
     const resolvedGuildId = this.resolveGuildId(guildId);
     
@@ -1768,7 +1770,7 @@ Boosts:
       
       await guild.bans.create(userId, {
         reason: reason || 'No reason provided',
-        deleteMessageSeconds: 0
+        deleteMessageSeconds: deleteMessageSeconds ?? 0
       });
       
       return `Successfully banned user ${username} (ID: ${userId}) from ${guild.name}. Reason: ${reason || 'No reason provided'}`;
@@ -2675,7 +2677,7 @@ ${formattedRoles.join('\n\n')}`;
         orphanChannels.forEach(channel => {
           const emoji = this.getChannelEmoji(channel.type);
           const position = (channel as any).position || 0;
-          structure.push(`  ${emoji} ${channel.name} (ID: ${channel.id}, Position: ${position})`);
+          structure.push(`  ${emoji} ${displayChannelName(channel)} (ID: ${channel.id}, Position: ${position})`);
         });
         structure.push("");
       }
@@ -2690,7 +2692,7 @@ ${formattedRoles.join('\n\n')}`;
 
       sortedCategories.forEach(({ category, channels: categoryChannels }) => {
         const categoryPosition = (category as any).position || 0;
-        structure.push(`📁 **${category.name}** (ID: ${category.id}, Position: ${categoryPosition})`);
+        structure.push(`📁 **${displayChannelName(category)}** (ID: ${category.id}, Position: ${categoryPosition})`);
         
         const sortedChannels = categoryChannels.sort((a: any, b: any) => {
           const aPos = a.position || 0;
@@ -2700,7 +2702,7 @@ ${formattedRoles.join('\n\n')}`;
         sortedChannels.forEach((channel: any) => {
           const emoji = this.getChannelEmoji(channel.type);
           const position = channel.position || 0;
-          structure.push(`  ${emoji} ${channel.name} (ID: ${channel.id}, Position: ${position})`);
+          structure.push(`  ${emoji} ${displayChannelName(channel)} (ID: ${channel.id}, Position: ${position})`);
         });
         structure.push("");
       });

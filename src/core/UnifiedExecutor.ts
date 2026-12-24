@@ -65,6 +65,163 @@ function coerceCounts(params: Record<string, unknown>): Record<string, unknown> 
   };
 }
 
+/** Positional parameters of each AutomationManager method, by the names callers use */
+export const PARAMETER_ORDERS: Record<string, string[]> = {
+  // Message operations
+  sendMessage: ['channelId', 'message', 'message_reference'],
+  editMessage: ['channelId', 'messageId', 'newMessage'],
+  deleteMessage: ['channelId', 'messageId'],
+  readMessages: ['channelId', 'count'],
+  pinMessage: ['channelId', 'messageId'],
+  unpinMessage: ['channelId', 'messageId'],
+  getPinnedMessages: ['channelId'],
+  bulkDeleteMessages: ['channelId', 'messageIds', 'filterOld'],
+  crosspostMessage: ['channelId', 'messageId'],
+  addReaction: ['channelId', 'messageId', 'emoji'],
+  removeReaction: ['channelId', 'messageId', 'emoji'],
+
+  // DM operations
+  getUserIdByName: ['username', 'guildId'],
+  sendPrivateMessage: ['userId', 'message'],
+  editPrivateMessage: ['userId', 'messageId', 'newMessage'],
+  deletePrivateMessage: ['userId', 'messageId'],
+  readPrivateMessages: ['userId', 'count'],
+
+  // Channel operations
+  createTextChannel: ['guildId', 'name', 'categoryId'],
+  createVoiceChannel: ['guildId', 'name', 'categoryId', 'userLimit', 'bitrate'],
+  createForumChannel: ['guildId', 'name', 'categoryId', 'options'],
+  createAnnouncementChannel: ['guildId', 'name', 'categoryId', 'options'],
+  createStageChannel: ['guildId', 'name', 'categoryId', 'options'],
+  editChannelAdvanced: ['guildId', 'channelId', 'options'],
+  deleteChannel: ['guildId', 'channelId'],
+  findChannel: ['guildId', 'channelName'],
+  listChannels: ['guildId'],
+  setChannelPosition: ['guildId', 'channelId', 'position'],
+  setChannelPositions: ['guildId', 'channelPositions'],
+  moveChannelToCategory: ['guildId', 'channelId', 'categoryId'],
+  organizeChannels: ['guildId', 'organization'],
+  getChannelStructure: ['guildId'],
+
+  // Category operations
+  createCategory: ['guildId', 'name'],
+  deleteCategory: ['guildId', 'categoryId'],
+  findCategory: ['guildId', 'categoryName'],
+  listChannelsInCategory: ['guildId', 'categoryId'],
+  setCategoryPosition: ['guildId', 'categoryId', 'position'],
+
+  // Privacy operations
+  setChannelPrivate: ['guildId', 'channelId', 'options'],
+  setCategoryPrivate: ['guildId', 'categoryId', 'options'],
+  bulkSetPrivacy: ['guildId', 'targets'],
+  comprehensiveChannelManagement: ['guildId', 'operations'],
+
+  // Role operations
+  createRole: ['guildId', 'name', 'color', 'permissions'],
+  deleteRole: ['guildId', 'roleId'],
+  editRole: ['guildId', 'roleId', 'name', 'color', 'permissions'],
+  addRoleToMember: ['guildId', 'userId', 'roleId'],
+  removeRoleFromMember: ['guildId', 'userId', 'roleId'],
+  getRoles: ['guildId'],
+  setRolePositions: ['guildId', 'rolePositions'],
+
+  // Member operations
+  getMembers: ['guildId', 'limit', 'after'],
+  searchMembers: ['guildId', 'query', 'limit'],
+  editMember: ['guildId', 'userId', 'nickname', 'roles'],
+  getMemberInfo: ['guildId', 'userId'],
+
+  // Voice operations
+  joinVoiceChannel: ['guildId', 'channelId'],
+  leaveVoiceChannel: ['guildId', 'channelId'],
+  playAudio: ['guildId', 'audioUrl'],
+  speakText: ['guildId', 'text', 'voice'],
+  stopAudio: ['guildId'],
+  setVolume: ['guildId', 'volume'],
+  getVoiceConnections: [],
+
+  // Event operations
+  createEvent: ['guildId', 'name', 'description', 'startTime', 'endTime', 'location', 'channelId'],
+  editEvent: ['guildId', 'eventId', 'name', 'description', 'startTime', 'endTime', 'location'],
+  deleteEvent: ['guildId', 'eventId'],
+  getEvents: ['guildId'],
+
+  // Invite operations
+  createInvite: ['channelId', 'maxAge', 'maxUses', 'temporary'],
+  deleteInvite: ['inviteCode'],
+  getInvites: ['guildId'],
+
+  // Webhook operations
+  createWebhook: ['channelId', 'name'],
+  deleteWebhook: ['webhookId'],
+  listWebhooks: ['channelId'],
+  sendWebhookMessage: ['webhookUrl', 'message'],
+
+  // Emoji operations
+  createEmoji: ['guildId', 'name', 'imageUrl', 'roles'],
+  deleteEmoji: ['guildId', 'emojiId'],
+  getEmojis: ['guildId'],
+
+  // Sticker operations
+  createSticker: ['guildId', 'name', 'description', 'tags', 'imageUrl'],
+  deleteSticker: ['guildId', 'stickerId'],
+  getStickers: ['guildId'],
+
+  // File operations
+  uploadFile: ['channelId', 'filePath', 'fileName', 'content'],
+  getMessageAttachments: ['channelId', 'messageId'],
+  readImages: ['channelId', 'messageId', 'limit', 'includeMetadata', 'downloadImages'],
+
+  // Automod operations
+  createAutomodRule: ['guildId', 'name', 'eventType', 'triggerType', 'keywordFilter', 'presets', 'allowList', 'mentionLimit', 'enabled'],
+  editAutomodRule: ['guildId', 'ruleId', 'name', 'enabled', 'keywordFilter', 'allowList', 'mentionLimit'],
+  deleteAutomodRule: ['guildId', 'ruleId'],
+  getAutomodRules: ['guildId'],
+
+  // Moderation operations
+  banMember: ['guildId', 'userId', 'reason', 'deleteMessageSeconds'],
+  unbanMember: ['guildId', 'userId', 'reason'],
+  kickMember: ['guildId', 'userId', 'reason'],
+  timeoutMember: ['guildId', 'userId', 'duration', 'reason'],
+  removeTimeout: ['guildId', 'userId', 'reason'],
+  getBans: ['guildId'],
+  getAuditLogs: ['guildId', 'limit'],
+
+  // Thread operations
+  createThread: ['channelId', 'name', 'autoArchiveDuration', 'messageId'],
+  archiveThread: ['threadId', 'reason'],
+  unarchiveThread: ['threadId', 'reason'],
+  lockThread: ['threadId', 'reason'],
+  unlockThread: ['threadId', 'reason'],
+  joinThread: ['threadId'],
+  leaveThread: ['threadId'],
+  getActiveThreads: ['guildId'],
+
+  // Server operations
+  getServerInfo: ['guildId'],
+  editServer: ['guildId', 'name', 'description', 'icon', 'banner', 'verificationLevel'],
+  getServerStats: ['guildId'],
+  getServerWidget: ['guildId'],
+  getWelcomeScreen: ['guildId'],
+  editWelcomeScreen: ['guildId', 'enabled', 'description', 'welcomeChannels'],
+
+  // Interactive operations
+  sendEmbed: ['channelId', 'title', 'description', 'color', 'fields', 'footer', 'image', 'thumbnail'],
+  sendButton: ['channelId', 'content', 'buttons'],
+  sendSelectMenu: ['channelId', 'content', 'customId', 'placeholder', 'minValues', 'maxValues', 'options'],
+  sendModal: ['interactionId', 'title', 'customId', 'components'],
+
+  // Analytics operations
+  getMessageHistory: ['channelId', 'limit', 'before', 'after'],
+  exportChatLog: ['channelId', 'format', 'limit', 'dateRange']
+};
+
+/** Params without a positional slot make up the `options` argument; schemas strip unknown keys */
+function collectUnlisted(order: string[], params: Record<string, unknown>): Record<string, unknown> | undefined {
+  const rest = Object.entries(params).filter(([key, value]) => value !== undefined && !order.includes(key));
+  return rest.length > 0 ? Object.fromEntries(rest) : undefined;
+}
+
 /**
  * UnifiedExecutor provides a streamlined interface for Discord operations
  */
@@ -251,166 +408,14 @@ export class UnifiedExecutor {
    * Extract parameter values in the correct order for method calls
    */
   private extractParamValues(methodName: string, params: Record<string, unknown>): unknown[] {
-    // Define parameter order for each method
-    // This maps method names to their expected parameter order
-    const parameterOrders: Record<string, string[]> = {
-      // Message operations
-      sendMessage: ['channelId', 'message', 'message_reference'],
-      editMessage: ['channelId', 'messageId', 'newMessage'],
-      deleteMessage: ['channelId', 'messageId'],
-      readMessages: ['channelId', 'count'],
-      pinMessage: ['channelId', 'messageId'],
-      unpinMessage: ['channelId', 'messageId'],
-      getPinnedMessages: ['channelId'],
-      bulkDeleteMessages: ['channelId', 'messageIds', 'filterOld'],
-      crosspostMessage: ['channelId', 'messageId'],
-      addReaction: ['channelId', 'messageId', 'emoji'],
-      removeReaction: ['channelId', 'messageId', 'emoji'],
-
-      // DM operations
-      getUserIdByName: ['username', 'guildId'],
-      sendPrivateMessage: ['userId', 'message'],
-      editPrivateMessage: ['userId', 'messageId', 'newMessage'],
-      deletePrivateMessage: ['userId', 'messageId'],
-      readPrivateMessages: ['userId', 'count'],
-
-      // Channel operations
-      createTextChannel: ['guildId', 'name', 'categoryId'],
-      createVoiceChannel: ['guildId', 'name', 'categoryId', 'userLimit', 'bitrate'],
-      createForumChannel: ['guildId', 'name', 'categoryId', 'options'],
-      createAnnouncementChannel: ['guildId', 'name', 'categoryId', 'options'],
-      createStageChannel: ['guildId', 'name', 'categoryId', 'options'],
-      editChannelAdvanced: ['guildId', 'channelId', 'options'],
-      deleteChannel: ['guildId', 'channelId'],
-      findChannel: ['guildId', 'channelName'],
-      listChannels: ['guildId'],
-      setChannelPosition: ['guildId', 'channelId', 'position'],
-      setChannelPositions: ['guildId', 'channelPositions'],
-      moveChannelToCategory: ['guildId', 'channelId', 'categoryId'],
-      organizeChannels: ['guildId', 'organization'],
-      getChannelStructure: ['guildId'],
-
-      // Category operations
-      createCategory: ['guildId', 'name'],
-      deleteCategory: ['guildId', 'categoryId'],
-      findCategory: ['guildId', 'categoryName'],
-      listChannelsInCategory: ['guildId', 'categoryId'],
-      setCategoryPosition: ['guildId', 'categoryId', 'position'],
-
-      // Privacy operations
-      setChannelPrivate: ['guildId', 'channelId', 'options'],
-      setCategoryPrivate: ['guildId', 'categoryId', 'options'],
-      bulkSetPrivacy: ['guildId', 'targets'],
-      comprehensiveChannelManagement: ['guildId', 'operations'],
-
-      // Role operations
-      createRole: ['guildId', 'name', 'color', 'permissions'],
-      deleteRole: ['guildId', 'roleId'],
-      editRole: ['guildId', 'roleId', 'name', 'color', 'permissions'],
-      addRoleToMember: ['guildId', 'userId', 'roleId'],
-      removeRoleFromMember: ['guildId', 'userId', 'roleId'],
-      getRoles: ['guildId'],
-      setRolePositions: ['guildId', 'rolePositions'],
-
-      // Member operations
-      getMembers: ['guildId', 'limit', 'after'],
-      searchMembers: ['guildId', 'query', 'limit'],
-      editMember: ['guildId', 'userId', 'nickname', 'roles'],
-      getMemberInfo: ['guildId', 'userId'],
-
-      // Voice operations
-      joinVoiceChannel: ['guildId', 'channelId'],
-      leaveVoiceChannel: ['guildId', 'channelId'],
-      playAudio: ['guildId', 'audioUrl'],
-      speakText: ['guildId', 'text', 'voice'],
-      stopAudio: ['guildId'],
-      setVolume: ['guildId', 'volume'],
-      getVoiceConnections: [],
-
-      // Event operations
-      createEvent: ['guildId', 'name', 'description', 'startTime', 'endTime', 'location', 'channelId'],
-      editEvent: ['guildId', 'eventId', 'name', 'description', 'startTime', 'endTime', 'location'],
-      deleteEvent: ['guildId', 'eventId'],
-      getEvents: ['guildId'],
-
-      // Invite operations
-      createInvite: ['channelId', 'maxAge', 'maxUses', 'temporary'],
-      deleteInvite: ['inviteCode'],
-      getInvites: ['guildId'],
-
-      // Webhook operations
-      createWebhook: ['channelId', 'name'],
-      deleteWebhook: ['webhookId'],
-      listWebhooks: ['channelId'],
-      sendWebhookMessage: ['webhookUrl', 'message'],
-
-      // Emoji operations
-      createEmoji: ['guildId', 'name', 'imageUrl', 'roles'],
-      deleteEmoji: ['guildId', 'emojiId'],
-      getEmojis: ['guildId'],
-
-      // Sticker operations
-      createSticker: ['guildId', 'name', 'description', 'tags', 'imageUrl'],
-      deleteSticker: ['guildId', 'stickerId'],
-      getStickers: ['guildId'],
-
-      // File operations
-      uploadFile: ['channelId', 'filePath', 'fileName', 'content'],
-      getMessageAttachments: ['channelId', 'messageId'],
-      readImages: ['channelId', 'messageId', 'limit', 'includeMetadata', 'downloadImages'],
-
-      // Automod operations
-      createAutomodRule: ['guildId', 'name', 'eventType', 'triggerType', 'keywordFilter', 'presets', 'allowList', 'mentionLimit', 'enabled'],
-      editAutomodRule: ['guildId', 'ruleId', 'name', 'enabled', 'keywordFilter', 'allowList', 'mentionLimit'],
-      deleteAutomodRule: ['guildId', 'ruleId'],
-      getAutomodRules: ['guildId'],
-
-      // Server operations
-      getServerInfo: ['guildId'],
-      editServer: ['guildId', 'name', 'description', 'icon', 'banner', 'verificationLevel'],
-      getServerStats: ['guildId'],
-      getServerWidget: ['guildId'],
-      getWelcomeScreen: ['guildId'],
-      editWelcomeScreen: ['guildId', 'enabled', 'description', 'welcomeChannels'],
-
-      // Interactive operations
-      sendEmbed: ['channelId', 'title', 'description', 'color', 'fields', 'footer', 'image', 'thumbnail'],
-      sendButton: ['channelId', 'content', 'buttons'],
-      sendSelectMenu: ['channelId', 'content', 'customId', 'placeholder', 'minValues', 'maxValues', 'options'],
-      sendModal: ['interactionId', 'title', 'customId', 'components'],
-
-      // Analytics operations
-      getMessageHistory: ['channelId', 'limit', 'before', 'after'],
-      exportChatLog: ['channelId', 'format', 'limit', 'dateRange']
-    };
-
-    const order = parameterOrders[methodName];
+    const order = PARAMETER_ORDERS[methodName];
     if (!order) {
-      // Fallback: return all param values
-      return Object.values(params);
+      // Guessing from the caller's key order can put a user ID where the server ID belongs
+      throw new Error(`No parameter order defined for method '${methodName}'`);
     }
 
-    // Handle special cases for options objects
-    if (order.includes('options')) {
-      const optionKeys = ['topic', 'slowmode', 'userLimit', 'bitrate', 'isPrivate', 'allowedRoles',
-                          'allowedMembers', 'syncToCategory', 'applyToChannels', 'categoryId',
-                          'defaultReactionEmoji', 'nsfw', 'rateLimitPerUser'];
-      const options: Record<string, unknown> = {};
-      for (const key of optionKeys) {
-        if (params[key] !== undefined) {
-          options[key] = params[key];
-        }
-      }
-
-      return order.map(key => {
-        if (key === 'options') {
-          return Object.keys(options).length > 0 ? options : undefined;
-        }
-        return params[key];
-      });
-    }
-
-    return order.map(key => params[key]);
+    const options = params.options !== undefined ? params.options : collectUnlisted(order, params);
+    return order.map(key => (key === 'options' ? options : params[key]));
   }
 }
 

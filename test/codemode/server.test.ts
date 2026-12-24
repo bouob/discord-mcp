@@ -34,9 +34,8 @@ function makeFakeRest() {
   const messages = new Map<string, Array<Record<string, unknown>>>();
   let nextId = 900;
   const guildData: Record<string, unknown> = {
-    '/guilds/100': { id: '100', owner_id: '1', roles: [{ id: '100', permissions: '1024' }] },
-    '/guilds/100/members/5': { roles: [] },
-    '/channels/900': { id: '900', permission_overwrites: [] },
+    '/guilds/100': { id: '100' },
+    '/channels/900/permissions/member/5': { permissions: '1024' },
   };
 
   const rest: RestExecutor = async (req): Promise<DiscordResponse> => {
@@ -294,7 +293,7 @@ test('acceptance #8: 51st request throws, REST called exactly 50 times', async (
 });
 
 test('permissions.effective lookups count toward the request cap', async () => {
-  const { mode, calls } = setup({ limits: { maxRequests: 3 } });
+  const { mode, calls } = setup({ limits: { maxRequests: 1 } });
   const res = await mode.call('discord_execute', {
     code: `async () => {
       const perms = await permissions.effective({ guildId: '100', userId: '5', channelId: '900' });
@@ -304,8 +303,8 @@ test('permissions.effective lookups count toward the request cap', async () => {
   });
   const out = payload(res);
   assert.deepEqual(out.result.perms, ['VIEW_CHANNEL']);
-  assert.match(out.result.err, /Request limit exceeded \(3 per execute\)/);
-  assert.equal(calls.length, 3, 'only the three internal lookups reached REST');
+  assert.match(out.result.err, /Request limit exceeded \(1 per execute\)/);
+  assert.equal(calls.length, 1, 'only the internal lookup reached REST');
 });
 
 test('permissions.names / bits and defaultGuildId are available', async () => {

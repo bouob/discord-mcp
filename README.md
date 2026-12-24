@@ -118,19 +118,19 @@ Enable it with `DISCORD_MCP_MODE=codemode`:
 | Tool | Purpose |
 |------|---------|
 | `discord_search` | Run JavaScript over the OpenAPI spec (`spec.paths`, `spec.schemas`) to find endpoints, parameters and bodies |
-| `discord_execute` | Run JavaScript that calls `discord.request({ method, path, query?, body?, reason? })`; also `permissions.names/bits/effective`, `defaultGuildId`, and `files.export({ rows, format, name? })`, which writes rows to a CSV or JSON file under the OS temp directory (no Discord request, allowed in read-only mode) |
+| `discord_execute` | Run JavaScript that calls `discord.request({ method, path, query?, body?, files?, reason? })`; also `permissions.names/bits/effective`, `defaultGuildId`, and `files.export({ rows, format, name? })`, which writes rows to a CSV or JSON file under the OS temp directory (no Discord request, allowed in read-only mode) |
 
-Both tool definitions together are about 2,600 characters. Multi-step flows (list, filter, act) run in one call and only the returned summary reaches the model.
+Both tool definitions together are about 3,000 characters. Multi-step flows (list, filter, act) run in one call and only the returned summary reaches the model.
 
 **Safety defaults**
 
 - **Read-only by default.** Only `GET` passes until you set `CODEMODE_READ_ONLY=false`.
 - **Allow/deny by `operationId`** (`CODEMODE_ALLOW`, `CODEMODE_DENY`, `*` wildcards). Deny always wins. Paths that are not in the spec are rejected.
-- **Scope limits.** `CODEMODE_SCOPE_GUILDS` and `CODEMODE_SCOPE_CATEGORIES` restrict which servers and categories may be touched. With `CODEMODE_SCOPE_GUILDS` set, writes that name no guild or channel are denied, and so are forwards from, or follows into, channels outside the scope.
+- **Scope limits.** `CODEMODE_SCOPE_GUILDS` and `CODEMODE_SCOPE_CATEGORIES` restrict which servers and categories may be touched. With either set, writes that name no guild or channel (such as posting through a webhook URL) are denied. With `CODEMODE_SCOPE_GUILDS` set, so are forwards from, or follows into, channels outside the scope.
 - **Dangerous-permission guard.** Requests that grant Administrator, Manage Server, Manage Roles or Manage Webhooks (new roles, overwrites, or handing out a role that has them directly, through an invite or through onboarding) are denied unless `CODEMODE_ALLOW_DANGEROUS_PERMS=true`.
 - **Limits per `discord_execute`:** 50 requests, 30 s, 64 MB, 24,000 characters of output.
 - **The token never enters the sandbox.** It stays in the host process; the sandbox has no network, filesystem or `require`.
-- **Audit log.** Every request writes one line to stderr (`[codemode] <time> <operationId> <METHOD> <path> <status> <ms>`); `reason` becomes Discord's audit-log reason.
+- **Audit log.** Every request writes one line to stderr (`[codemode] <time> <operationId> <METHOD> <path> <status> <ms>`, plus `files=<count>` for uploads); `reason` becomes Discord's audit-log reason.
 - **Works without a token.** Without `DISCORD_TOKEN` the server still lists its tools and `discord_search` works; `discord_execute` reports the missing token. No Gateway login is needed.
 
 `ALLOWED_ACTIONS` / `DENIED_ACTIONS` do not affect Code Mode. Variables and evaluation order: [`docs/configuration.md`](docs/configuration.md). Usage guide for models: [`docs/llm-usage.md`](docs/llm-usage.md).
@@ -161,21 +161,19 @@ Grant only what you use:
 ## Security
 
 - The bot can do anything its Discord permissions allow. Give it a dedicated role with the minimum permissions.
-- `file.upload`, `emoji.create`, `sticker.create` and `voice.play` read local files from the machine running the server. They are refused unless `DISCORD_MCP_UPLOAD_DIR` is set, and then only files inside that directory can be used. Point it at a directory that holds nothing private.
+- `file.upload`, `emoji.create`, `sticker.create`, `voice.play` and Code Mode's `files` read local files from the machine running the server. They are refused unless `DISCORD_MCP_UPLOAD_DIR` is set, and then only files inside that directory can be used. Point it at a directory that holds nothing private.
 - For http(s) URLs the server downloads the file itself and refuses loopback, private, link-local (including `169.254.169.254`) and other non-public addresses, on every redirect. Downloads are capped at 25 MB and 10 seconds of inactivity. `voice.play` also accepts only audio files (Ogg, MP3, WAV, FLAC, WebM, MP4/M4A), so a playlist cannot make ffmpeg fetch other addresses.
 - `ALLOWED_ACTIONS` / `DENIED_ACTIONS` are **not enforced yet** in hybrid mode. Do not rely on them. Code Mode (`DISCORD_MCP_MODE=codemode`) adds an enforced policy layer, read-only by default.
 - The server speaks stdio only and opens no network port.
 
 ## Known issues
 
-- `moderation` (`ban`, `unban`, `kick`, `timeout`, `remove_timeout`), every `thread` action, and the `bans` / `audit_logs` / `active_threads` queries can pass arguments in the wrong order. Use Code Mode for these actions.
-- `channel.edit` ignores `name`, so it cannot rename a channel. Use Code Mode to rename.
 - `discord_batch` runs sequentially and is not transactional: completed steps are not rolled back.
 - `analytics.export_chat` fetches at most 100 messages and returns a 2,000-character preview instead of a file.
-- `interactive.send_modal` is not implemented; `interactive.send_select_menu` always fails. Buttons are sent but clicks are not handled.
+- `interactive.send_modal` is not implemented. Buttons and select menus are sent but clicks are not handled.
 - With `ENABLE_LOGGING=true`, `INFO`/`DEBUG` logs go to stdout and break the stdio transport. Use `LOG_LEVEL=warn`.
 
-These are addressed by Code Mode rather than patched one by one.
+Code Mode is not affected by the batch, export and logging issues.
 
 ## Roadmap
 

@@ -2,8 +2,6 @@
 
 ## Actions via `discord_execute`
 
-> **Known issue (hybrid mode):** the member moderation actions below can pass arguments in the wrong order. Use Code Mode (`DISCORD_MCP_MODE=codemode`) for them, or verify the result after each call.
-
 ### Member Moderation
 | Action | Description | Required Params |
 |--------|-------------|-----------------|
@@ -12,6 +10,8 @@
 | kick | Kick member from server | userId |
 | timeout | Timeout member (禁言) | userId, minutes |
 | remove_timeout | Remove member timeout | userId |
+
+`ban` also accepts `deleteMessageSeconds` (0-604800, default 0) to delete the member's recent messages.
 
 ### Auto-Moderation
 | Action | Description | Required Params |

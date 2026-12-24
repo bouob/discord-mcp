@@ -7,10 +7,28 @@ export interface DiscordRequest {
   method: HttpMethod;
   /** Concrete path with values substituted, e.g. /guilds/123/bans/456 (no query string). */
   path: string;
-  query?: Record<string, string | number | boolean>;
+  /** Array values are sent as repeated parameters: `id=1&id=2`. */
+  query?: Record<string, QueryValue | QueryValue[]>;
   body?: unknown;
   /** Sent as X-Audit-Log-Reason. */
   reason?: string;
+  /** Loaded by attachments.ts after the policy passed; present means a multipart request. */
+  files?: UploadFile[];
+  /** Send the body's keys as form fields instead of `payload_json` (stickers). */
+  appendToFormData?: boolean;
+}
+
+export type QueryValue = string | number | boolean;
+
+/** A `files` entry as sandbox code writes it. */
+export type FileSpec = { source: string; name?: string } | { text: string; name: string };
+
+export interface UploadFile {
+  data: Buffer;
+  name: string;
+  contentType?: string;
+  /** Form field name; defaults to `files[n]`. */
+  key?: string;
 }
 
 export interface DiscordResponse {

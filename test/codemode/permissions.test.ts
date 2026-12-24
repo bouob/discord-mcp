@@ -74,52 +74,22 @@ test('hasDangerous', () => {
 });
 
 // ---------------------------------------------------------------------------
-// effective() fixture (acceptance #14)
+// effective() (acceptance #14): Discord computes the permissions, one request per call
 // ---------------------------------------------------------------------------
 
 const GUILD = '100';
-const OWNER = '1';
 const USER = '5';
-const ROLE_A = '200';
-const ROLE_B = '201';
-const ROLE_OTHER = '300';
 const CHANNEL = '900';
+const THREAD = '901';
 const b = (names: string[]) => permissionBits(names);
 
-function makeRest(overrides: { memberRoles?: string[]; adminEveryone?: boolean } = {}) {
+function makeRest() {
   const calls: DiscordRequest[] = [];
-  const everyone = overrides.adminEveryone
-    ? b(['ADMINISTRATOR'])
-    : b(['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY', 'ADD_REACTIONS', 'CONNECT']);
   const data: Record<string, unknown> = {
-    [`/guilds/${GUILD}`]: {
-      id: GUILD,
-      owner_id: OWNER,
-      roles: [
-        { id: GUILD, permissions: everyone },
-        { id: ROLE_A, permissions: b(['EMBED_LINKS', 'ATTACH_FILES']) },
-        { id: ROLE_B, permissions: b(['MANAGE_MESSAGES']) },
-        { id: ROLE_OTHER, permissions: b(['KICK_MEMBERS']) },
-      ],
-    },
-    [`/guilds/${GUILD}/members/${USER}`]: { roles: overrides.memberRoles ?? [ROLE_A, ROLE_B] },
-    [`/guilds/${GUILD}/members/${OWNER}`]: { roles: [] },
-    [`/channels/${CHANNEL}`]: {
-      id: CHANNEL,
-      permission_overwrites: [
-        // @everyone: deny SEND + ADD_REACTIONS, allow USE_EXTERNAL_EMOJIS
-        { id: GUILD, type: 0, allow: b(['USE_EXTERNAL_EMOJIS']), deny: b(['SEND_MESSAGES', 'ADD_REACTIONS']) },
-        // role A: deny ATTACH + SEND ; role B: allow SEND, deny EMBED  (merged: allow wins for SEND)
-        { id: ROLE_A, type: 0, allow: '0', deny: b(['ATTACH_FILES', 'SEND_MESSAGES']) },
-        { id: ROLE_B, type: 0, allow: b(['SEND_MESSAGES']), deny: b(['EMBED_LINKS']) },
-        // role the member does not have: must be ignored
-        { id: ROLE_OTHER, type: 0, allow: '0', deny: b(['VIEW_CHANNEL']) },
-        // member overwrite: deny CONNECT, allow ADD_REACTIONS
-        { id: USER, type: 1, allow: b(['ADD_REACTIONS']), deny: b(['CONNECT']) },
-        // another member: must be ignored
-        { id: '6', type: 1, allow: '0', deny: b(['VIEW_CHANNEL']) },
-      ],
-    },
+    [`/guilds/${GUILD}/permissions/member/${USER}`]: { permissions: b(['VIEW_CHANNEL', 'SEND_MESSAGES']) },
+    [`/channels/${CHANNEL}/permissions/member/${USER}`]: { permissions: b(['VIEW_CHANNEL']) },
+    [`/channels/${THREAD}/permissions/member/${USER}`]: { permissions: '0' },
+    [`/channels/${CHANNEL}/permissions/member/6`]: {},
   };
   const rest: RestExecutor = async (req): Promise<DiscordResponse> => {
     calls.push(req);
@@ -129,63 +99,42 @@ function makeRest(overrides: { memberRoles?: string[]; adminEveryone?: boolean }
   return { rest, calls };
 }
 
-test('effective: base permissions without channel (everyone + all member roles)', async () => {
-  const { rest } = makeRest();
-  const names = await createPermissionsHelper(rest).effective({ guildId: GUILD, userId: USER });
-  assert.deepEqual(
-    [...names].sort(),
-    [
-      'VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY', 'ADD_REACTIONS', 'CONNECT',
-      'EMBED_LINKS', 'ATTACH_FILES', 'MANAGE_MESSAGES',
-    ].sort(),
-  );
+async function effective(opts: { guildId: string; userId: string; channelId?: string }) {
+  const { rest, calls } = makeRest();
+  const names = await createPermissionsHelper(rest).effective(opts);
+  return { names: [...names].sort(), calls: calls.map((c) => `${c.method} ${c.path}`) };
+}
+
+test('effective: without a channel asks for guild permissions', async () => {
+  assert.deepEqual(await effective({ guildId: GUILD, userId: USER }), {
+    names: ['SEND_MESSAGES', 'VIEW_CHANNEL'],
+    calls: ['GET /guilds/100/permissions/member/5'],
+  });
 });
 
-test('effective: all four overwrite layers match the hand-computed result', async () => {
-  const { rest } = makeRest();
-  const names = await createPermissionsHelper(rest).effective({
-    guildId: GUILD,
-    userId: USER,
-    channelId: CHANNEL,
+test('effective: a channel or thread is one request on that id', async () => {
+  assert.deepEqual(await effective({ guildId: GUILD, userId: USER, channelId: CHANNEL }), {
+    names: ['VIEW_CHANNEL'],
+    calls: ['GET /channels/900/permissions/member/5'],
   });
-  // base -> @everyone ow -> merged role ow -> member ow (see fixture comments)
-  const expected = [
-    'VIEW_CHANNEL', 'READ_MESSAGE_HISTORY', 'MANAGE_MESSAGES',
-    'USE_EXTERNAL_EMOJIS', 'SEND_MESSAGES', 'ADD_REACTIONS',
-  ];
-  assert.deepEqual([...names].sort(), expected.sort());
-});
-
-test('effective: owner gets every permission', async () => {
-  const { rest } = makeRest();
-  const names = await createPermissionsHelper(rest).effective({
-    guildId: GUILD,
-    userId: OWNER,
-    channelId: CHANNEL,
+  assert.deepEqual(await effective({ guildId: GUILD, userId: USER, channelId: THREAD }), {
+    names: [],
+    calls: ['GET /channels/901/permissions/member/5'],
   });
-  assert.deepEqual(
-    [...names].sort(),
-    permissionNames(new PermissionsBitField(PermissionsBitField.All).bitfield.toString()).sort(),
-  );
-});
-
-test('effective: ADMINISTRATOR bypasses channel overwrites', async () => {
-  const { rest } = makeRest({ adminEveryone: true });
-  const names = await createPermissionsHelper(rest).effective({
-    guildId: GUILD,
-    userId: USER,
-    channelId: CHANNEL,
-  });
-  assert.ok(names.includes('ADMINISTRATOR'));
-  assert.ok(names.includes('VIEW_CHANNEL'));
-  assert.ok(names.includes('CONNECT'), 'member deny must not apply to an administrator');
 });
 
 test('effective: non-2xx from Discord throws with status and message', async () => {
   const { rest } = makeRest();
+  const helper_ = createPermissionsHelper(rest);
+  await assert.rejects(helper_.effective({ guildId: GUILD, userId: '404' }), /404 on GET \/guilds\/100\/.*Unknown/);
+  await assert.rejects(helper_.effective({ guildId: GUILD, userId: '404', channelId: CHANNEL }), /404.*Unknown/);
+});
+
+test('effective: a response without a bitfield throws instead of reporting no permissions', async () => {
+  const { rest } = makeRest();
   await assert.rejects(
-    createPermissionsHelper(rest).effective({ guildId: GUILD, userId: '404' }),
-    /404.*Unknown/,
+    createPermissionsHelper(rest).effective({ guildId: GUILD, userId: '6', channelId: CHANNEL }),
+    /Invalid permission bitfield/,
   );
 });
 

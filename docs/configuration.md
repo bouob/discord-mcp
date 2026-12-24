@@ -8,7 +8,7 @@ All settings are environment variables. Put them in the MCP client's `env` block
 |----------|----------|---------|-------------|
 | `DISCORD_TOKEN` | Yes | — | Bot token from the Developer Portal |
 | `DISCORD_GUILD_ID` | No | — | Default server ID, used when an action omits `guildId`. Without it, every server-scoped action must pass `guildId`. |
-| `DISCORD_MCP_UPLOAD_DIR` | No | — | Directory that `file.upload`, `emoji.create`, `sticker.create` and `voice.play` may read local files from. Unset: local files are refused (http(s) URLs to public addresses still work). Relative `filePath` values resolve against it; paths that resolve outside it, including through symlinks, are refused. |
+| `DISCORD_MCP_UPLOAD_DIR` | No | — | Directory that `file.upload`, `emoji.create`, `sticker.create`, `voice.play` and Code Mode's `files` may read local files from. Unset: local files are refused (http(s) URLs to public addresses still work). Relative paths resolve against it; paths that resolve outside it, including through symlinks, are refused. |
 | `DISCORD_MCP_TTS_VOICE` | No | `Microsoft Yating` | Beta. Windows SAPI voice for `voice.speak` when the call names none. Must be installed; an unknown name fails with the installed list. OneCore voices such as Yating and Zhiwei need PowerShell 7 (`pwsh`); Windows PowerShell 5.1 only sees Desktop voices. |
 
 ## Server mode
@@ -48,7 +48,7 @@ Set `DISCORD_MCP_MODE=codemode`. Code Mode needs `DISCORD_TOKEN` only for `disco
 | `CODEMODE_ALLOW` | — | Allowlist of OpenAPI `operationId`s (e.g. `list_*,get_*,create_message`). When set, everything else is denied. |
 | `CODEMODE_DENY` | — | Denylist of `operationId`s (e.g. `ban_user_from_guild,delete_*`). Always wins over the allowlist. |
 | `CODEMODE_SCOPE_GUILDS` | — | Only these server IDs may be touched. Writes whose guild cannot be determined are denied, as are forwards from and follows into channels of other servers. `GET` requests that name no server or channel (such as `/users/@me/guilds` or `/webhooks/{webhook_id}`) are still allowed; block them with `CODEMODE_DENY`. |
-| `CODEMODE_SCOPE_CATEGORIES` | — | Channel writes are limited to channels under these category IDs |
+| `CODEMODE_SCOPE_CATEGORIES` | — | Channel writes are limited to channels under these category IDs. Writes that name neither a server nor a channel, such as posting through a webhook URL, are denied. |
 | `CODEMODE_ALLOW_DANGEROUS_PERMS` | `false` | Allow requests that grant Administrator, Manage Server, Manage Roles or Manage Webhooks, including roles handed out through invites or onboarding |
 
 ### Evaluation order
@@ -70,7 +70,8 @@ A request stops at the first gate that rejects it; nothing is sent to Discord wh
 | Run time | 30 s |
 | Sandbox memory | 64 MB |
 | Output | 24,000 characters, then truncated with a marker |
+| Uploads | `files` on `discord.request`: at most 10 per `discord_execute`, 25 MiB each |
 
-Each request writes one audit line to **stderr**: `[codemode] <ISO time> <operationId> <METHOD> <path> <status> <ms>ms`. Denied requests are logged with status `DENIED`. Webhook and interaction tokens in paths are masked. Code Mode never writes to stdout, which carries the MCP protocol.
+Each request writes one audit line to **stderr**: `[codemode] <ISO time> <operationId> <METHOD> <path> <status> <ms>ms`, followed by ` files=<count>` for uploads (file names, paths and URLs are not logged). Denied requests are logged with status `DENIED`. Webhook and interaction tokens in paths are masked. Code Mode never writes to stdout, which carries the MCP protocol.
 
 To refresh the bundled OpenAPI snapshot, run `npm run update-spec`.

@@ -76,7 +76,7 @@ Maintained by hand from `src/core/ActionMappings.ts`. The action names here are 
 | create_automod | name, triggerType, keywordFilter?, guildId? | Create auto-mod rule |
 | edit_automod | ruleId, [name, enabled, keywordFilter], guildId? | Edit auto-mod rule |
 | delete_automod | ruleId, guildId? | Delete auto-mod rule |
-| ban | userId, reason?, guildId? | Ban member from server |
+| ban | userId, reason?, deleteMessageSeconds?, guildId? | Ban member from server; `deleteMessageSeconds` (0-604800, default 0) also deletes their recent messages |
 | unban | userId, reason?, guildId? | Unban member |
 | kick | userId, reason?, guildId? | Kick member from server |
 | timeout | userId, minutes, reason?, guildId? | Timeout member (minutes) |
@@ -149,7 +149,7 @@ Maintained by hand from `src/core/ActionMappings.ts`. The action names here are 
 |--------|--------|-------------|
 | send_embed | channelId, [title, description, color, fields, footer, image, thumbnail] | Send an embed |
 | send_button | channelId, buttons, [content] | Send buttons (clicks are not handled) |
-| send_select_menu | channelId, customId, options, [placeholder, minValues, maxValues] | Currently always fails; use Code Mode |
+| send_select_menu | channelId, customId, options, [placeholder, minValues, maxValues] | Send a select menu (clicks are not handled) |
 | send_modal | — | Not implemented |
 
 ### analytics
