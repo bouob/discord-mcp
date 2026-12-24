@@ -1,7 +1,8 @@
 // Real-Discord acceptance for Code Mode (R1-R4), run against an ISOLATED test guild.
 // Usage (from discord-mcp/, after `npm run build`): npm run acceptance -- <TEST_GUILD_ID>
 //
-// Safety: refuses to run if the target is DISCORD_GUILD_ID or has more than 2 members. Tests run inside a
+// Safety: refuses to run if the target is DISCORD_GUILD_ID, has more than 1 human member (bots do not count),
+// or has more than 10 members in total. Tests run inside a
 // private category (@everyone denied VIEW_CHANNEL), messages are silent with no mentions, policy scope is
 // locked to the test guild/category, and everything created is deleted in `finally`.
 // The bot must NOT have Administrator in the test guild (overwrites would not apply, so R4 cannot verify),
@@ -54,7 +55,11 @@ async function guardTarget() {
   if (!TEST_GUILD || TEST_GUILD === PROD_GUILD) throw new Error('refusing: missing test guild or it is DISCORD_GUILD_ID');
   const g = await rest({ method: 'GET', path: `/guilds/${TEST_GUILD}`, query: { with_counts: true } });
   if (g.status !== 200) throw new Error(`cannot read test guild: ${g.status}`);
-  if (g.data.approximate_member_count > 2) throw new Error(`refusing: test guild has ${g.data.approximate_member_count} members`);
+  if (!(g.data.approximate_member_count <= 10)) throw new Error(`refusing: test guild has ${g.data.approximate_member_count} members`);
+  const members = await rest({ method: 'GET', path: `/guilds/${TEST_GUILD}/members`, query: { limit: 100 } });
+  if (members.status !== 200) throw new Error(`cannot list test guild members: ${members.status}`);
+  const humans = members.data.filter((x) => !x.user.bot).length;
+  if (humans > 1) throw new Error(`refusing: test guild has ${humans} human members`);
   const me = (await rest({ method: 'GET', path: '/users/@me' })).data;
   const mine = (await rest({ method: 'GET', path: '/users/@me/guilds' })).data.find((x) => x.id === TEST_GUILD);
   const isAdmin = (BigInt(mine?.permissions ?? 0) & 8n) === 8n;
