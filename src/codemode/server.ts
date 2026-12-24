@@ -7,6 +7,8 @@ import type { Tool } from '@modelcontextprotocol/server';
 import { DEFAULT_LIMITS, runExecute, textResult, toJson, truncate } from './execute.js';
 import type { CodeModeLimits, ToolResult } from './execute.js';
 import { createPolicy, policyConfigFromEnv } from './policy.js';
+import type { RemoteFileOptions } from '../remote-file.js';
+import { UPLOAD_DIR_ENV } from '../upload-path.js';
 import { SERVER_VERSION } from '../version.js';
 import { createRestExecutor } from './rest.js';
 import { runInSandbox } from './sandbox.js';
@@ -23,6 +25,10 @@ export interface CodeModeDeps {
   limits?: Partial<CodeModeLimits>;
   /** Audit sink; defaults to stderr. */
   audit?: (line: string) => void;
+  /** Directory `files` may read local sources from; unset refuses them. */
+  uploadDir?: string;
+  /** Download guard overrides, for tests. */
+  remoteOptions?: RemoteFileOptions;
 }
 
 export interface CodeMode {
@@ -49,7 +55,8 @@ export function createCodeMode(deps: CodeModeDeps): CodeMode {
 
   const execute = async (code: string): Promise<ToolResult> => {
     if (!rest || !policy) return textResult('DISCORD_TOKEN is not set', true);
-    return runExecute(code, { rest, policy, defaultGuildId: deps.defaultGuildId, limits, audit });
+    const uploads = { uploadDir: deps.uploadDir, remoteOptions: deps.remoteOptions };
+    return runExecute(code, { rest, policy, defaultGuildId: deps.defaultGuildId, limits, audit, uploads });
   };
 
   return {
@@ -77,6 +84,7 @@ export async function runCodeModeServer(): Promise<void> {
     policyConfig,
     rest: token ? createRestExecutor(token) : null,
     defaultGuildId: process.env.DISCORD_GUILD_ID || null,
+    uploadDir: process.env[UPLOAD_DIR_ENV] || undefined,
   });
 
   const createMcpServer = (): Server => {

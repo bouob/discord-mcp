@@ -12,7 +12,9 @@ const METHODS: Record<DiscordRequest['method'], RequestMethod> = {
 function toSearchParams(query: DiscordRequest['query']): URLSearchParams | undefined {
   if (!query) return undefined;
   const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) params.append(key, String(value));
+  for (const [key, value] of Object.entries(query)) {
+    for (const item of Array.isArray(value) ? value : [value]) params.append(key, String(item));
+  }
   return params;
 }
 
@@ -29,10 +31,11 @@ async function readBody(res: { status: number; text(): Promise<string> }): Promi
 
 /**
  * Raw Discord REST call (no policy). The base URL is fixed to API v10 by @discordjs/rest;
- * callers cannot influence the host. Discord API errors resolve as `{status, data}`.
+ * requests cannot influence the host. Discord API errors resolve as `{status, data}`.
+ * `api` replaces the base URL so tests can capture the wire format locally.
  */
-export function createRestExecutor(token: string): RestExecutor {
-  const rest = new REST({ version: '10' }).setToken(token);
+export function createRestExecutor(token: string, api?: string): RestExecutor {
+  const rest = new REST({ version: '10', ...(api !== undefined && { api }) }).setToken(token);
   return async (req: DiscordRequest): Promise<DiscordResponse> => {
     try {
       const res = await rest.queueRequest({
@@ -41,6 +44,8 @@ export function createRestExecutor(token: string): RestExecutor {
         query: toSearchParams(req.query),
         body: req.body,
         reason: req.reason,
+        files: req.files,
+        appendToFormData: req.appendToFormData,
       });
       return { status: res.status, data: await readBody(res) };
     } catch (err) {

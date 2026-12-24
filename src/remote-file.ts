@@ -21,6 +21,7 @@ export interface RemoteFileOptions {
   maxBytes?: number;
   timeoutMs?: number;
   maxRedirects?: number;
+  signal?: AbortSignal;
 }
 
 export interface RemoteFile {
@@ -93,7 +94,8 @@ function requestOnce(
   const maxBytes = options.maxBytes ?? 25 * 1024 * 1024;
   const client = url.protocol === 'https:' ? https : http;
   return new Promise((resolve, reject) => {
-    const req = client.get(url, { lookup: guardedLookup(isBlocked), timeout: options.timeoutMs ?? 10_000 }, (res) => {
+    const { signal, timeoutMs = 10_000 } = options;
+    const req = client.get(url, { lookup: guardedLookup(isBlocked), timeout: timeoutMs, signal }, (res) => {
       const status = res.statusCode ?? 0;
       if (status >= 300 && status < 400 && res.headers.location) {
         res.resume();
