@@ -197,7 +197,7 @@ function makeRequest(deps: ExecDeps, bump: () => void, log: RequestLogEntry[], e
 }
 
 /** `ended` aborting stops uploads that have not been sent yet. */
-export function createExecSession(deps: ExecDeps, ended = new AbortController().signal): ExecSession {
+export function createExecSession(deps: ExecDeps, ended: AbortSignal = new AbortController().signal): ExecSession {
   const log: RequestLogEntry[] = [];
   let count = 0;
   const bump = (): void => {
