@@ -29,6 +29,8 @@ const ACTIONS: Case[] = [
   ['dm.send', { userId: 'u', content: 'hi' }, 'sendPrivateMessage', ['u', 'hi']],
   ['dm.edit', { userId: 'u', messageId: 'm', content: 'new' }, 'editPrivateMessage', ['u', 'm', 'new']],
   ['webhook.send', { webhookUrl: 'w', content: 'hi' }, 'sendWebhookMessage', ['w', 'hi']],
+  ['voice.speak', { guildId: 'g', text: 'hi' }, 'speakText', ['g', 'hi', undefined]],
+  ['voice.speak', { guildId: 'g', content: 'hi' }, 'speakText', ['g', 'hi', undefined]],
   ['voice.set_volume', { guildId: 'g', volume: 40 }, 'setVolume', ['g', 40]],
   ['channel.set_position', { guildId: 'g', channelId: 'c', position: 3 }, 'setChannelPosition', ['g', 'c', 3]],
   ['member.search', { guildId: 'g', query: 'bo', limit: 5 }, 'searchMembers', ['g', 'bo', 5]],
