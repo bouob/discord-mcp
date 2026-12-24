@@ -151,6 +151,7 @@ Code Mode 以兩個工具取代逐一動作的工具：模型寫一小段 JavaSc
 ## 已知問題
 
 - `moderation` 的 `ban`、`unban`、`kick`、`timeout`、`remove_timeout`，所有 `thread` 動作，以及 `bans`／`audit_logs`／`active_threads` 查詢，參數可能錯位。這些動作請改用 Code Mode。
+- `channel.edit` 會忽略 `name`，無法改頻道名稱。要改名請用 Code Mode。
 - `discord_batch` 依序執行、沒有交易性：已完成的步驟不會回復。
 - `analytics.export_chat` 最多抓 100 則訊息，只回傳 2,000 字預覽，不產生檔案。
 - `interactive.send_modal` 尚未實作；`interactive.send_select_menu` 一定失敗。按鈕送得出去，但使用者點選後不會有反應。
