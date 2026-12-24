@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.1.0](https://github.com/bouob/discord-mcp/compare/discord-mcp-v3.0.0...discord-mcp-v3.1.0) (2026-12-24)
+
+
+### Features
+
+* **discord-mcp:** sync updates 2026-12-24 (3) ([49276fd](https://github.com/bouob/discord-mcp/commit/49276fd14bf68a01b5af96d2922351f60799f3a5))
+* **discord-mcp:** upload files and send array queries in Code Mode ([094bca6](https://github.com/bouob/discord-mcp/commit/094bca680f1460b8d99869c4ba5b2a698595c5db))
+
+
+### Bug Fixes
+
+* **discord-mcp:** apply category scope to webhook writes ([8cf4289](https://github.com/bouob/discord-mcp/commit/8cf4289b9eb38c7d9b5050d06ab808933d4f8fda))
+* **discord-mcp:** build with newer Node type definitions ([4842641](https://github.com/bouob/discord-mcp/commit/48426417614a77a449710f791df630246479424d))
+* **discord-mcp:** pass hybrid arguments by name instead of caller order ([39222f3](https://github.com/bouob/discord-mcp/commit/39222f30e86b8535caef4b282efa601e2976c8b7))
+
 ## [3.0.0](https://github.com/bouob/discord-mcp/compare/discord-mcp-v2.2.0...discord-mcp-v3.0.0) (2026-12-24)
 
 

@@ -1,6 +1,6 @@
 {
   "name": "discord-mcp",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Model Context Protocol (MCP) server for Discord API integration - Hybrid Architecture",
   "main": "dist/index-hybrid.js",
   "type": "module",
