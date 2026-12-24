@@ -322,6 +322,7 @@ export class UnifiedExecutor {
       joinVoiceChannel: ['guildId', 'channelId'],
       leaveVoiceChannel: ['guildId', 'channelId'],
       playAudio: ['guildId', 'audioUrl'],
+      speakText: ['guildId', 'text', 'voice'],
       stopAudio: ['guildId'],
       setVolume: ['guildId', 'volume'],
       getVoiceConnections: [],

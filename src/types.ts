@@ -136,13 +136,19 @@ export const PlayAudioSchema = z.object({
   audioUrl: z.string().describe("URL or path to audio file")
 });
 
+export const SpeakTextSchema = z.object({
+  guildId: z.string().describe("Discord server ID"),
+  text: z.string().min(1).max(1000).describe("Text to speak (Windows SAPI voice)"),
+  voice: z.string().optional().describe("Installed SAPI voice name; defaults to DISCORD_MCP_TTS_VOICE or Microsoft Yating")
+});
+
 export const StopAudioSchema = z.object({
   guildId: z.string().describe("Discord server ID")
 });
 
 export const SetVolumeSchema = z.object({
   guildId: z.string().describe("Discord server ID"),
-  volume: z.number().min(0).max(200).describe("Volume level (0-200)")
+  volume: z.coerce.number().min(0).max(100).describe("Volume level (0-100)")
 });
 
 export const GetVoiceConnectionsSchema = z.object({});
